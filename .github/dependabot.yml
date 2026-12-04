@@ -18,3 +18,14 @@ updates:
           - "*"
     assignees:
       - "apetresc"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns:
+          - "*"
+    assignees:
+      - "apetresc"
