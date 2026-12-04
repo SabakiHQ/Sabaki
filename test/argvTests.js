@@ -55,6 +55,26 @@ describe('getOpenFileFromArgv', () => {
     )
   })
 
+  it('skips the dev app path however it is spelled', () => {
+    // `npm start` runs `electron ./`, and the e2e fixture passes an absolute
+    // path; both used to be opened as a file ("This file is unreadable").
+    const appPath = '/home/u/Sabaki'
+
+    assert.strictEqual(getOpenFileFromArgv([dev, appPath], appPath), null)
+    assert.strictEqual(getOpenFileFromArgv([dev, `${appPath}/`], appPath), null)
+    assert.strictEqual(getOpenFileFromArgv([dev, appPath, file], appPath), file)
+    assert.strictEqual(getOpenFileFromArgv([dev, './'], process.cwd()), null)
+    assert.strictEqual(
+      getOpenFileFromArgv([dev, './', file], process.cwd()),
+      file,
+    )
+  })
+
+  it('still opens a file when no app path is given', () => {
+    assert.strictEqual(getOpenFileFromArgv([dev, '.', file]), file)
+    assert.strictEqual(getOpenFileFromArgv([linuxBin, file], null), file)
+  })
+
   it('skips the packaged .asar entry', () => {
     assert.strictEqual(getOpenFileFromArgv([dev, '/app/app.asar', file]), file)
     assert.strictEqual(getOpenFileFromArgv([dev, '/app/app.asar/']), null)
