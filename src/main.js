@@ -420,7 +420,7 @@ async function main() {
   setupIpcHandlers()
 
   if (!openfile) {
-    openfile = getOpenFileFromArgv(process.argv)
+    openfile = getOpenFileFromArgv(process.argv, app.getAppPath())
   }
 
   newWindow(openfile)
