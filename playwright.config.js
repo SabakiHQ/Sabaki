@@ -85,6 +85,11 @@ module.exports = defineConfig({
       dependencies: ['smoke'],
     },
     {
+      name: 'reload-prompt',
+      testMatch: /reload-prompt\.spec\.js/,
+      dependencies: ['smoke'],
+    },
+    {
       name: 'last-move-indicator',
       testMatch: /last-move-indicator\.spec\.js/,
       dependencies: ['smoke'],

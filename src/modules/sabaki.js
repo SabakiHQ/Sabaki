@@ -914,6 +914,10 @@ class Sabaki extends EventEmitter {
     let hash = this.generateFileHash()
 
     if (hash != null && hash !== this.fileHash) {
+      // Record it first: closing the dialog refocuses the window, which calls
+      // this again before the dialog's answer comes back.
+      this.fileHash = hash
+
       let answer = await dialog.showMessageBox(
         t(
           (p) =>
@@ -936,8 +940,6 @@ class Sabaki extends EventEmitter {
       } else {
         this.treeHash = null
       }
-
-      this.fileHash = hash
     }
   }
 
