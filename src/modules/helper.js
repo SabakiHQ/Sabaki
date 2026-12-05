@@ -89,7 +89,7 @@ export function isWritableDirectory(path) {
   if (fileStats != null) {
     if (fileStats.isDirectory()) {
       try {
-        fs.accessSync(path, fs.W_OK)
+        fs.accessSync(path, fs.constants.W_OK)
         return true
       } catch (err) {}
     }
