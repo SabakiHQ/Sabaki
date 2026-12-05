@@ -2,6 +2,61 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Sabaki v0.60.3][v0.60.3] (2026-12-04)
+
+The first stable release since v0.60.0, so it also includes everything from the
+[v0.60.2 prerelease](https://github.com/SabakiHQ/Sabaki/releases/tag/v0.60.2).
+Engines that fail to start now explain why instead of failing silently, Electron
+moves to 43.9.1 for its security fixes, and launching `.bat`/`.cmd` engines on
+Windows no longer allows command injection.
+
+### Fixed
+
+- Engines that fail to start now say why: a missing or non-executable file, the
+  exit code or signal, and the last lines the engine printed. The reason shows
+  in a dialog, the GTP console and the GTP log, and the engine gets an alert
+  icon in the sidebar. A misconfigured engine no longer freezes Sabaki
+  ([#1083](https://github.com/SabakiHQ/Sabaki/issues/1083),
+  [#352](https://github.com/SabakiHQ/Sabaki/issues/352)).
+- The engine path field no longer looks disabled when it has a value, and its
+  browse button highlights on hover
+  ([#1083](https://github.com/SabakiHQ/Sabaki/issues/1083)).
+- On Windows, arguments for engines launched through a `.bat`/`.cmd` wrapper are
+  quoted safely; a crafted argument could previously break out and run other
+  commands (`@sabaki/gtp` 3.2.1,
+  [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)).
+- A Markdown link in a comment no longer crashes the comment box
+  ([#1069](https://github.com/SabakiHQ/Sabaki/issues/1069)).
+- The Open dialog starts in the folder of the file you have open
+  ([#1061](https://github.com/SabakiHQ/Sabaki/issues/1061)).
+- A file changed outside Sabaki asks to reload once instead of twice
+  ([#1096](https://github.com/SabakiHQ/Sabaki/issues/1096)).
+- Links in comments and the GTP console can no longer carry injected HTML
+  attributes ([#1097](https://github.com/SabakiHQ/Sabaki/issues/1097)).
+- A custom board background takes precedence over the theme's
+  ([#1073](https://github.com/SabakiHQ/Sabaki/pull/1073)).
+- Building the Linux AppImage works on distributions with a newer glibc
+  ([#1120](https://github.com/SabakiHQ/Sabaki/issues/1120)).
+- Running from source with `npm start` no longer tries to open the app folder as
+  a game ([#1122](https://github.com/SabakiHQ/Sabaki/pull/1122)).
+
+### Added
+
+- `CmdOrCtrl+Shift+B` toggles the Engines sidebar
+  ([#1062](https://github.com/SabakiHQ/Sabaki/pull/1062)).
+- Themes can declare how many stone image variations they ship, with
+  `stoneVariations` in the theme manifest
+  ([#1063](https://github.com/SabakiHQ/Sabaki/pull/1063)).
+- The Flatpak beta is also built for arm64, and moves from the end-of-life 23.08
+  runtime to 25.08 ([#803](https://github.com/SabakiHQ/Sabaki/issues/803)).
+
+### Dependencies
+
+- Electron 43.9.1 (from 43.0.0), with its security fixes.
+- `@sabaki/gtp` 3.2.1, `@sabaki/shudan` 1.8.0.
+- webpack 5.113.0, preact 10.29.8, `@primer/octicons` 19.43.0, electron-builder
+  26.15.3.
+
 ## [Sabaki v0.60.2][v0.60.2] (2026-07-09)
 
 A bugfix and stability release on top of v0.60.0, plus an experimental Linux
@@ -1181,6 +1236,7 @@ contributed while things were quiet.
 First release
 
 [unreleased]: https://github.com/SabakiHQ/Sabaki/compare/v0.51.0...master
+[v0.60.3]: https://github.com/SabakiHQ/Sabaki/compare/v0.60.2...v0.60.3
 [v0.60.2]: https://github.com/SabakiHQ/Sabaki/compare/v0.60.0...v0.60.2
 [v0.60.0]: https://github.com/SabakiHQ/Sabaki/compare/v0.52.2...v0.60.0
 [v0.51.0]: https://github.com/SabakiHQ/Sabaki/compare/v0.50.1...v0.51.0
