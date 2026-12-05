@@ -1,6 +1,6 @@
 const nativeRequire = eval('require')
 
-const {shell, clipboard} = require('electron')
+const {shell} = require('electron')
 const isRenderer = typeof window !== 'undefined' && window.sabaki != null
 const {app} = isRenderer
   ? {app: {name: 'Sabaki', getVersion: () => ''}}
@@ -87,15 +87,20 @@ exports.get = function (props = {}) {
             {
               label: i18n.t('menu.file', '&Load SGF'),
               enabled: !disableGameLoading,
-              click: () => sabaki.loadContent(clipboard.readText(), 'sgf'),
+              click: async () =>
+                sabaki.loadContent(
+                  await window.sabaki.clipboard.readText(),
+                  'sgf',
+                ),
             },
             {
               label: i18n.t('menu.file', '&Copy SGF'),
-              click: () => clipboard.writeText(sabaki.getSGF()),
+              click: () => window.sabaki.clipboard.writeText(sabaki.getSGF()),
             },
             {
               label: i18n.t('menu.file', 'Copy &ASCII Diagram'),
-              click: () => clipboard.writeText(sabaki.getBoardAscii()),
+              click: () =>
+                window.sabaki.clipboard.writeText(sabaki.getBoardAscii()),
             },
           ],
         },
