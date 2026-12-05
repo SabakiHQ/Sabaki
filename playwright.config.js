@@ -99,5 +99,10 @@ module.exports = defineConfig({
       testMatch: /heatmap-label-font\.spec\.js/,
       dependencies: ['smoke'],
     },
+    {
+      name: 'clipboard-menu',
+      testMatch: /clipboard-menu\.spec\.js/,
+      dependencies: ['smoke'],
+    },
   ],
 })
