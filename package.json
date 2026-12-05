@@ -139,7 +139,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "concurrently": "^10.0.4",
-    "electron": "^43.9.1",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "mocha": "^11.7.6",
     "onchange": "^7.1.0",
