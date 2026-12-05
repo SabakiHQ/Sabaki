@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   build:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Manual runs build everything as run artifacts; only a tag publishes.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
