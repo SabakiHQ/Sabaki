@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - v*
-  # Manual runs build only the Flatpak job (build/publish are tag-gated).
   workflow_dispatch: {}
 
 permissions:
