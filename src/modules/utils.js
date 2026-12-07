@@ -128,6 +128,18 @@ export function cycleAreaValue(value, steps) {
   return ((value + 1 + steps) % 3) - 1
 }
 
+// The number stored in an analysis property (SBKV win rate, SBKS score lead)
+// of a node's data, or null when the property is missing or empty (`SBKV[]`),
+// so the analysis graph shows the node as unanalysed instead of as 0. Other
+// values are coerced with `+`, as before, so a malformed one is still NaN.
+export function getAnalysisValue(data, property) {
+  let values = data[property]
+  if (values == null || values[0] == null) return null
+
+  let value = values[0].trim()
+  return value === '' ? null : +value
+}
+
 // The file to open that was passed on the command line at launch, or null.
 // `argv[0]` is the binary; everything that isn't a file to open is filtered out:
 // flags (any leading '-', so Chromium's '--no-sandbox' and macOS's '-psn_...'
