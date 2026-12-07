@@ -19,6 +19,7 @@ import * as gobantransformer from './gobantransformer.js'
 import * as gtplogger from './gtplogger.js'
 import * as helper from './helper.js'
 import * as sound from './sound.js'
+import {getAnalysisValue} from './utils.js'
 
 deadstones.useFetch('./node_modules/@sabaki/deadstones/wasm/deadstones_bg.wasm')
 
@@ -292,14 +293,14 @@ class Sabaki extends EventEmitter {
           ...this.gameTree.listCurrentNodes(
             state.gameCurrents[state.gameIndex],
           ),
-        ].map((x) => x.data.SBKV && +x.data.SBKV[0])
+        ].map((x) => getAnalysisValue(x.data, 'SBKV'))
       },
       get scoreLeadData() {
         return [
           ...this.gameTree.listCurrentNodes(
             state.gameCurrents[state.gameIndex],
           ),
-        ].map((x) => x.data.SBKS && +x.data.SBKS[0])
+        ].map((x) => getAnalysisValue(x.data, 'SBKS'))
       },
     }
   }
