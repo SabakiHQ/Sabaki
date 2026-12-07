@@ -66,6 +66,22 @@ export function parseAnalysis(line, board, winrateFormat) {
   )
 }
 
+// Position-level summary of one analysis update: the win rate and score lead
+// of the variation with the highest win rate (the first one on a tie), so both
+// values describe the same move. The score lead is NaN when that variation has
+// none (Leela-Zero dialect), which keeps SBKS from being written. `variations`
+// must not be empty.
+export function summarizeAnalysis(variations) {
+  let best = variations.reduce((best, variation) =>
+    variation.winrate > best.winrate ? variation : best,
+  )
+
+  return {
+    winrate: best.winrate,
+    scoreLead: best.scoreLead == null ? NaN : best.scoreLead,
+  }
+}
+
 // KataGo's kata-analyze reports winrate as a float in [0,1]; the Leela-Zero
 // dialect reports an integer in ten-thousandths. Normalize either to a
 // percentage in [0,100], trusting the caller's known dialect and otherwise

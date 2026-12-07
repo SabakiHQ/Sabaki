@@ -3,7 +3,11 @@ import {readFileSync, existsSync} from 'fs'
 import {join} from 'path'
 import {fromDimensions as newBoard} from '@sabaki/go-board'
 
-import {parseAnalysis, getAnalysisHeatMapCell} from '../src/modules/analysis.js'
+import {
+  parseAnalysis,
+  summarizeAnalysis,
+  getAnalysisHeatMapCell,
+} from '../src/modules/analysis.js'
 
 // These tests verify the GTP analysis parser (the SBKV / scoreLead extraction
 // path) against GOLDEN TRANSCRIPTS  (real `info ...` lines recorded from real
@@ -211,6 +215,99 @@ describe('parseAnalysis (parser logic)', () => {
       parseAnalysis('info move Q16 visits 10 pv Q16', board),
       [],
     )
+  })
+})
+
+// The position-level summary enginesyncer.js stores as `analysis` and Sabaki
+// writes to the node as SBKV/SBKS.
+describe('summarizeAnalysis', () => {
+  const board = newBoard(19, 19)
+
+  it('takes the score lead from the variation with the highest win rate', () => {
+    assert.deepStrictEqual(
+      summarizeAnalysis([
+        {winrate: 55, scoreLead: 2},
+        {winrate: 45, scoreLead: 7},
+      ]),
+      {winrate: 55, scoreLead: 2},
+    )
+  })
+
+  it('finds the highest win rate when it is not the first variation', () => {
+    assert.deepStrictEqual(
+      summarizeAnalysis([
+        {winrate: 40, scoreLead: 1},
+        {winrate: 60, scoreLead: 2},
+        {winrate: 50, scoreLead: 9},
+      ]),
+      {winrate: 60, scoreLead: 2},
+    )
+  })
+
+  it('keeps the score lead when another variation has none', () => {
+    assert.deepStrictEqual(
+      summarizeAnalysis([
+        {winrate: 60, scoreLead: 3.5},
+        {winrate: 40, scoreLead: null},
+      ]),
+      {winrate: 60, scoreLead: 3.5},
+    )
+  })
+
+  it('takes the first variation on a win rate tie', () => {
+    assert.deepStrictEqual(
+      summarizeAnalysis([
+        {winrate: 50, scoreLead: -2},
+        {winrate: 50, scoreLead: 1},
+      ]),
+      {winrate: 50, scoreLead: -2},
+    )
+  })
+
+  it('keeps a negative score lead of the best variation', () => {
+    assert.deepStrictEqual(
+      summarizeAnalysis([
+        {winrate: 30, scoreLead: -4.5},
+        {winrate: 20, scoreLead: -1},
+      ]),
+      {winrate: 30, scoreLead: -4.5},
+    )
+  })
+
+  it('reports NaN when the best variation has no score lead', () => {
+    assert.deepStrictEqual(
+      summarizeAnalysis([
+        {winrate: 52, scoreLead: null},
+        {winrate: 48, scoreLead: 1},
+      ]),
+      {winrate: 52, scoreLead: NaN},
+    )
+  })
+
+  it('reports NaN for Leela-Zero output, which has no score lead', () => {
+    let variations = parseAnalysis(
+      'info move Q16 visits 20 winrate 5500 pv Q16 D4 ' +
+        'info move D4 visits 10 winrate 4500 pv D4 Q16',
+      board,
+      'integer',
+    )
+    assert.deepStrictEqual(summarizeAnalysis(variations), {
+      winrate: 55,
+      scoreLead: NaN,
+    })
+  })
+
+  it('summarizes parsed kata-analyze output', () => {
+    let variations = parseAnalysis(
+      'info move D4 visits 10 winrate 0.25 scoreLead 3 pv D4 Q16 ' +
+        'info move Q16 visits 20 winrate 0.75 scoreLead -0.5 pv Q16 D4',
+      board,
+      'float',
+    )
+    assert.deepStrictEqual(summarizeAnalysis(variations), {
+      winrate: 75,
+      scoreLead: -0.5,
+    })
   })
 })
 

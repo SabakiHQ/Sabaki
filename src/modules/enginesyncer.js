@@ -11,7 +11,7 @@ import {parseCompressedVertices} from '@sabaki/sgf'
 import i18n from '../i18n.js'
 import {getBoard, getRootProperty} from './gametree.js'
 import {noop, equals} from './helper.js'
-import {parseAnalysis} from './analysis.js'
+import {parseAnalysis, summarizeAnalysis} from './analysis.js'
 
 const t = i18n.context('EngineSyncer')
 const setting = {
@@ -142,19 +142,14 @@ export default class EngineSyncer extends EventEmitter {
 
             if (line.startsWith('info ')) {
               let variations = parseAnalysis(line, board, winrateFormat)
-              // Ignore an update with no parseable variations rather than let
-              // Math.max(...[]) === -Infinity become a non-finite SBKV.
+              // Ignore an update with no parseable variations: there is no move
+              // to take the win rate and score lead from.
               if (variations.length === 0) return
 
               this.analysis = {
                 sign,
                 variations,
-                winrate: Math.max(...variations.map(({winrate}) => winrate)),
-                scoreLead: Math.max(
-                  ...variations.map(({scoreLead}) =>
-                    scoreLead == null ? NaN : scoreLead,
-                  ),
-                ),
+                ...summarizeAnalysis(variations),
               }
             } else if (line.startsWith('play ')) {
               sign = -sign
