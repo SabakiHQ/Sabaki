@@ -1,7 +1,10 @@
 import assert from 'assert'
 
+import sgf from '@sabaki/sgf'
+
 import {
   cycleAreaValue,
+  getAnalysisValue,
   isWebUrl,
   markupCleanupProperties,
 } from '../src/modules/utils.js'
@@ -84,5 +87,57 @@ describe('isWebUrl', () => {
     ]) {
       assert.ok(!isWebUrl(url), String(url))
     }
+  })
+})
+
+// getAnalysisValue reads the SBKV/SBKS series for the analysis graph, where
+// null means "not analysed" and leaves a gap instead of plotting a point.
+describe('getAnalysisValue', () => {
+  it('reads an empty value as missing, not as 0', () => {
+    assert.strictEqual(getAnalysisValue({SBKV: ['']}, 'SBKV'), null)
+    assert.strictEqual(getAnalysisValue({SBKS: ['']}, 'SBKS'), null)
+  })
+
+  it('reads a whitespace-only value as missing', () => {
+    assert.strictEqual(getAnalysisValue({SBKS: [' ']}, 'SBKS'), null)
+  })
+
+  it('reads an absent property as missing', () => {
+    assert.strictEqual(getAnalysisValue({B: ['dd']}, 'SBKV'), null)
+    assert.strictEqual(getAnalysisValue({SBKV: []}, 'SBKV'), null)
+  })
+
+  it('reads numbers, including 0 and negative values', () => {
+    assert.strictEqual(getAnalysisValue({SBKV: ['55.5']}, 'SBKV'), 55.5)
+    assert.strictEqual(getAnalysisValue({SBKS: ['0']}, 'SBKS'), 0)
+    assert.strictEqual(getAnalysisValue({SBKS: ['-0.5']}, 'SBKS'), -0.5)
+    assert.strictEqual(getAnalysisValue({SBKS: [' 2 ']}, 'SBKS'), 2)
+  })
+
+  it('still reads a malformed value as NaN', () => {
+    assert.deepStrictEqual(getAnalysisValue({SBKS: ['x']}, 'SBKS'), NaN)
+  })
+
+  it('reads empty values in a parsed SGF as missing', () => {
+    let [root] = sgf.parse(
+      '(;GM[1]SZ[19];B[dd]SBKV[55]SBKS[];W[pp]SBKV[]SBKS[0];B[dp]SBKV[60]SBKS[1.5])',
+    )
+    let nodes = []
+    for (let node = root; node != null; node = node.children[0]) {
+      nodes.push(node)
+    }
+
+    assert.deepStrictEqual(
+      nodes.map((node) => [
+        getAnalysisValue(node.data, 'SBKV'),
+        getAnalysisValue(node.data, 'SBKS'),
+      ]),
+      [
+        [null, null],
+        [55, null],
+        [null, 0],
+        [60, 1.5],
+      ],
+    )
   })
 })
