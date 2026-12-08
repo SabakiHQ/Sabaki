@@ -104,5 +104,10 @@ module.exports = defineConfig({
       testMatch: /clipboard-menu\.spec\.js/,
       dependencies: ['smoke'],
     },
+    {
+      name: 'label-tooltip',
+      testMatch: /label-tooltip\.spec\.js/,
+      dependencies: ['smoke'],
+    },
   ],
 })

@@ -10,9 +10,8 @@ const {
 // current variation, or from the most recent hotspot).
 //
 // These drive the real Goban rendering and read the move-number labels that
-// @sabaki/shudan paints onto each vertex. Shudan sets the vertex element's
-// `title` attribute to the marker label, so a vertex numbered "3" produces a
-// `.shudan-vertex` with title="3". Move numbers overwrite only the numbered
+// @sabaki/shudan paints onto each vertex (the text of a label marker, so a
+// vertex numbered "3" shows "3"). Move numbers overwrite only the numbered
 // move vertices; other SGF markup (triangles, labels, ...) is preserved -- see
 // the #965 test below.
 
@@ -33,15 +32,21 @@ async function setMoveNumbers(page, type) {
   await waitForRender(page)
 }
 
+// The text of every label drawn on the board.
+function boardLabels(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.shudan-marker_label .shudan-marker')].map(
+      (m) => m.textContent,
+    ),
+  )
+}
+
 // The sorted set of numeric move-number labels currently shown on the board.
 async function moveNumberLabels(page) {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('.shudan-vertex')]
-      .map((v) => v.getAttribute('title'))
-      .filter((t) => t != null && /^\d+$/.test(t))
-      .map(Number)
-      .sort((a, b) => a - b),
-  )
+  return (await boardLabels(page))
+    .filter((t) => /^\d+$/.test(t))
+    .map(Number)
+    .sort((a, b) => a - b)
 }
 
 // --- SGF fixtures ----------------------------------------------------------
@@ -143,22 +148,16 @@ test.describe('Move Numbering', () => {
       await page.evaluate(() => window.__sabaki.goToEnd())
       await setMoveNumbers(page, 'start')
 
-      const shown = await page.evaluate(() => {
-        let titles = [...document.querySelectorAll('.shudan-vertex')].map((v) =>
-          v.getAttribute('title'),
-        )
-        return {
-          triangle: document.querySelectorAll('.shudan-marker_triangle').length,
-          square: document.querySelectorAll('.shudan-marker_square').length,
-          label: titles.includes('A'),
-          moveNumber: titles.includes('1'),
-        }
-      })
+      const shown = await page.evaluate(() => ({
+        triangle: document.querySelectorAll('.shudan-marker_triangle').length,
+        square: document.querySelectorAll('.shudan-marker_square').length,
+      }))
+      const labels = await boardLabels(page)
 
       expect(shown.triangle).toBe(1)
       expect(shown.square).toBe(1)
-      expect(shown.label).toBe(true)
-      expect(shown.moveNumber).toBe(true)
+      expect(labels).toContain('A')
+      expect(labels).toContain('1')
     })
   })
 
