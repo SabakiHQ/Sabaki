@@ -146,7 +146,7 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "minimatch": "^10.2.6",
-    "mocha": "^11.7.6",
+    "mocha": "^12.0.3",
     "onchange": "^7.1.0",
     "prettier": "3.10.1",
     "rimraf": "^6.1.4",
