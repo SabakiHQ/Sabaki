@@ -43,9 +43,15 @@ function newWindow(path) {
   buildMenu()
   setupWindowEventForwarding(window)
 
-  window.once('ready-to-show', () => {
-    window.show()
-  })
+  // On native Wayland, Electron may never emit ready-to-show for a hidden
+  // window (electron/electron#48859), so the page finishing its load reveals
+  // the window too.
+  let show = () => {
+    if (window != null && !window.isVisible()) window.show()
+  }
+
+  window.once('ready-to-show', show)
+  window.webContents.once('did-finish-load', show)
 
   if (setting.get('window.maximized') === true) {
     window.maximize()
