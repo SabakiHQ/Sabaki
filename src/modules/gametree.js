@@ -222,7 +222,7 @@ export function getBoard(tree, id) {
       if (value.includes(':')) size = value.split(':')
       else size = [value, value]
 
-      size = size.map((x) => (isNaN(x) ? 19 : +x))
+      size = size.map((x) => (Number.isInteger(+x) && +x > 0 ? +x : 19))
     }
 
     board = fromDimensions(...size)

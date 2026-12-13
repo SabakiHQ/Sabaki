@@ -10,7 +10,7 @@ import {parseCompressedVertices} from '@sabaki/sgf'
 
 import i18n from '../i18n.js'
 import {getBoard, getRootProperty} from './gametree.js'
-import {noop, equals} from './helper.js'
+import {equals} from './helper.js'
 import {parseAnalysis} from './analysis.js'
 
 const t = i18n.context('EngineSyncer')
@@ -21,16 +21,6 @@ const setting = {
 const alpha = 'ABCDEFGHJKLMNOPQRSTUVWXYZ'
 const quitTimeout = setting.get('gtp.engine_quit_timeout')
 const stderrBufferSize = 10
-
-function parseVertex(coord, size) {
-  if (coord == null || coord === 'resign') return null
-  if (coord === 'pass') return [-1, -1]
-
-  let x = alpha.indexOf(coord[0].toUpperCase())
-  let y = size - +coord.slice(1)
-
-  return [x, y]
-}
 
 export default class EngineSyncer extends EventEmitter {
   constructor(engine) {
@@ -269,12 +259,6 @@ export default class EngineSyncer extends EventEmitter {
 
   start() {
     this.controller.start()
-
-    // Writing to an engine that has just died surfaces as an asynchronous EPIPE
-    // on the pipe rather than at the call site, and an unhandled stream error
-    // would take the renderer down. The death itself is reported via 'stopped'.
-    let {stdin} = this.controller.process || {}
-    if (stdin != null) stdin.on('error', noop)
   }
 
   async stop() {
@@ -397,13 +381,10 @@ export default class EngineSyncer extends EventEmitter {
           let [color, coord] = command.args
           let sign = color.toUpperCase() === 'B' ? 1 : -1
 
-          engineBoard = engineBoard.makeMove(
-            sign,
-            parseVertex(coord, boardsize),
-          )
+          engineBoard = engineBoard.makeMove(sign, board.parseVertex(coord))
         } else if (command.name === 'set_free_handicap') {
           for (let coord of command.args) {
-            engineBoard = engineBoard.makeMove(1, parseVertex(coord, boardsize))
+            engineBoard = engineBoard.makeMove(1, board.parseVertex(coord))
           }
         }
       }

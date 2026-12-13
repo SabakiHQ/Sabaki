@@ -898,7 +898,7 @@ class Sabaki extends EventEmitter {
       let answer = await dialog.showMessageBox(
         t('Your changes will be lost if you close this file without saving.'),
         'warning',
-        [t('Save'), t("Don't Save"), t('Cancel')],
+        [t('Save'), t('Don’t Save'), t('Cancel')],
         2,
       )
 
@@ -928,7 +928,7 @@ class Sabaki extends EventEmitter {
           {appName: this.appName},
         ),
         'warning',
-        [t('Reload'), t("Don't Reload")],
+        [t('Reload'), t('Don’t Reload')],
         1,
       )
 
@@ -1235,7 +1235,7 @@ class Sabaki extends EventEmitter {
               ].join('\n'),
             ),
             'info',
-            [t('Play Anyway'), t("Don't Play")],
+            [t('Play Anyway'), t('Don’t Play')],
             1,
           )
           if (answer !== 0) return
@@ -1251,7 +1251,7 @@ class Sabaki extends EventEmitter {
             ].join('\n'),
           ),
           'info',
-          [t('Play Anyway'), t("Don't Play")],
+          [t('Play Anyway'), t('Don’t Play')],
           1,
         )
         if (answer !== 0) return

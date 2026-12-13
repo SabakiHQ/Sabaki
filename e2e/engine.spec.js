@@ -3,6 +3,8 @@ const path = require('path')
 const {test} = require('./fixtures/electron-app')
 const {
   loadSgfAndWait,
+  loadSgfStringAndWait,
+  gotoChildPath,
   getTreeDepth,
   attachAndWaitForEngines,
   detachAndWait,
@@ -193,6 +195,38 @@ test.describe('GTP Engine Integration Tests', () => {
     expect(positionAfterEngine).toBe(positionBeforeEngine)
 
     // Clean up
+    await detachAndWait(page, syncerIds)
+  })
+
+  // A setup node can take a stone off the board, and an engine can't be told
+  // to remove one: its board has to be cleared and set up again. What the
+  // engine holds is worked out from the commands it was sent before. Those
+  // were all read as passes, so its board looked empty, the missing stone was
+  // "added", and the engine went on with the erased stone still in place.
+  test('engine board follows a stone removed by a setup node', async ({
+    page,
+  }) => {
+    await loadSgfStringAndWait(page, '(;GM[1]SZ[19];B[dd];AE[dd]AB[pp])')
+
+    const syncerIds = await attachAndWaitForEngines(page, [
+      {name: 'ResignEngine', path: process.execPath, args: enginePath},
+    ])
+    const syncAt = async (childPath) => {
+      await gotoChildPath(page, childPath)
+
+      return page.evaluate(async (id) => {
+        const sabaki = window.__sabaki
+        await sabaki.syncEngine(id, sabaki.state.treePosition)
+
+        return sabaki.state.attachedEngineSyncers
+          .find((syncer) => syncer.id === id)
+          .state.history.map(({name, args}) => ({name, args}))
+      }, syncerIds[0])
+    }
+
+    expect(await syncAt([0])).toEqual([{name: 'play', args: ['B', 'D16']}])
+    expect(await syncAt([0, 0])).toEqual([{name: 'play', args: ['B', 'Q4']}])
+
     await detachAndWait(page, syncerIds)
   })
 
