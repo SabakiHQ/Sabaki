@@ -16,6 +16,11 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
+    ignore:
+      # 4.x reports confidence on another scale than the file readers expect.
+      - dependency-name: "jschardet"
+        update-types:
+          - "version-update:semver-major"
     assignees:
       - "apetresc"
 
