@@ -1,5 +1,7 @@
 import {ipcRenderer} from 'electron'
 import {h, render, Component} from 'preact'
+// Keeps a ref on a class component pointing at its instance.
+import 'preact/compat'
 import classNames from 'classnames'
 import fixPath from 'fix-path'
 

@@ -1,7 +1,12 @@
 const {expect} = require('@playwright/test')
 const path = require('path')
 const {test} = require('./fixtures/electron-app')
-const {loadSgfAndWait, getTreeDepth, waitForGameLoad} = require('./helpers')
+const {
+  loadSgfAndWait,
+  loadSgfStringAndWait,
+  getTreeDepth,
+  waitForGameLoad,
+} = require('./helpers')
 
 test.describe('Renderer Integration Tests', () => {
   test.describe('Navigation', () => {
@@ -82,6 +87,49 @@ test.describe('Renderer Integration Tests', () => {
       await page.keyboard.up('ArrowDown')
 
       expect(await getTreeDepth(page)).toBeGreaterThan(0)
+    })
+  })
+
+  test.describe('Layout', () => {
+    test('the game chooser lays out the games of a collection', async ({
+      page,
+    }) => {
+      await loadSgfStringAndWait(
+        page,
+        '(;GM[1]SZ[19];B[pd])(;GM[1]SZ[9];B[cc])(;GM[1]SZ[13];B[dd])',
+      )
+      await page.evaluate(() => window.__sabaki.openDrawer('gamechooser'))
+
+      const items = page.locator('#gamechooser li')
+      await expect(items).toHaveCount(3)
+
+      const corners = await items.evaluateAll((elements) =>
+        elements.map((el) => {
+          let {left, top} = el.getBoundingClientRect()
+          return `${Math.round(left)},${Math.round(top)}`
+        }),
+      )
+
+      expect(new Set(corners).size).toBe(3)
+    })
+
+    test('the board is centred in its area', async ({page}) => {
+      const offsets = await page.evaluate(async () => {
+        await window.__sabaki.waitForRender()
+
+        let goban = document.querySelector('#goban').getBoundingClientRect()
+        let area = document
+          .querySelector('#goban')
+          .parentElement.getBoundingClientRect()
+
+        return [
+          goban.left - area.left - (area.right - goban.right),
+          goban.top - area.top - (area.bottom - goban.bottom),
+        ]
+      })
+
+      for (let offset of offsets)
+        expect(Math.abs(offset)).toBeLessThanOrEqual(2)
     })
   })
 
