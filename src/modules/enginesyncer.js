@@ -22,16 +22,6 @@ const alpha = 'ABCDEFGHJKLMNOPQRSTUVWXYZ'
 const quitTimeout = setting.get('gtp.engine_quit_timeout')
 const stderrBufferSize = 10
 
-function parseVertex(coord, size) {
-  if (coord == null || coord === 'resign') return null
-  if (coord === 'pass') return [-1, -1]
-
-  let x = alpha.indexOf(coord[0].toUpperCase())
-  let y = size - +coord.slice(1)
-
-  return [x, y]
-}
-
 export default class EngineSyncer extends EventEmitter {
   constructor(engine) {
     super()
@@ -391,13 +381,10 @@ export default class EngineSyncer extends EventEmitter {
           let [color, coord] = command.args
           let sign = color.toUpperCase() === 'B' ? 1 : -1
 
-          engineBoard = engineBoard.makeMove(
-            sign,
-            parseVertex(coord, boardsize),
-          )
+          engineBoard = engineBoard.makeMove(sign, board.parseVertex(coord))
         } else if (command.name === 'set_free_handicap') {
           for (let coord of command.args) {
-            engineBoard = engineBoard.makeMove(1, parseVertex(coord, boardsize))
+            engineBoard = engineBoard.makeMove(1, board.parseVertex(coord))
           }
         }
       }
