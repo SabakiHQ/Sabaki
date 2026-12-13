@@ -312,7 +312,7 @@ describe('packaged app contents (build.files)', () => {
       '.claude/settings.local.json',
       'src/modules/sabaki.js',
       'src/components/App.js',
-      'node_modules/preact/dist/preact.js',
+      'node_modules/preact/dist/preact.mjs',
       'node_modules/dolm/node_modules/yargs/index.cjs',
     ].filter((file) => isPackaged(file))
 

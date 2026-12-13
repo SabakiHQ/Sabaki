@@ -70,7 +70,7 @@ class GameListItem extends Component {
           insertbefore: insertBefore,
           insertafter: insertAfter,
         }),
-        style: {left, top},
+        style: {left: `${left}px`, top: `${top}px`},
       },
 
       h(

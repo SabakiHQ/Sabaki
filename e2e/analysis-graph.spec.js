@@ -149,3 +149,30 @@ test.describe('Analysis Graph', () => {
     expect(scoreLeadPath).not.toBe(winratePath)
   })
 })
+
+// The sidebar tells the game tree graph to measure itself through a ref on the
+// GameGraph component.
+test('the game tree graph is fitted again when the analysis graph appears', async ({
+  page,
+}) => {
+  const pageErrors = []
+  page.on('pageerror', (err) => pageErrors.push(err.message))
+
+  await page.evaluate(() => window.__sabaki.setState({showGameGraph: true}))
+  await page.waitForSelector('#graph svg')
+  await loadGraph(page)
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        let graph = document.querySelector('#graph')
+        let svg = graph.querySelector('svg')
+
+        return Math.abs(
+          svg.getAttribute('height') - graph.getBoundingClientRect().height,
+        )
+      }),
+    )
+    .toBeLessThan(1)
+  expect(pageErrors).toEqual([])
+})

@@ -475,7 +475,7 @@ export default class Goban extends Component {
     return h(BoundedGoban, {
       id: 'goban',
       class: classNames({crosshair}),
-      style: {top, left},
+      style: {top: `${top}px`, left: `${left}px`},
       innerProps: {ref: (el) => (this.element = el)},
 
       maxWidth,

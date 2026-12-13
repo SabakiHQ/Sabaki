@@ -79,8 +79,8 @@ export default class SplitContainer extends Component {
       class: 'resizer',
       style: {
         position: 'absolute',
-        width: vertical ? null : splitterSize,
-        height: !vertical ? null : splitterSize,
+        width: vertical ? null : `${splitterSize}px`,
+        height: !vertical ? null : `${splitterSize}px`,
         cursor: vertical ? 'ns-resize' : 'ew-resize',
         left: vertical ? 0 : !invert ? 0 : null,
         right: vertical ? 0 : invert ? 0 : null,
