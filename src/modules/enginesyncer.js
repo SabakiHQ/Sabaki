@@ -10,7 +10,7 @@ import {parseCompressedVertices} from '@sabaki/sgf'
 
 import i18n from '../i18n.js'
 import {getBoard, getRootProperty} from './gametree.js'
-import {noop, equals} from './helper.js'
+import {equals} from './helper.js'
 import {parseAnalysis} from './analysis.js'
 
 const t = i18n.context('EngineSyncer')
@@ -269,12 +269,6 @@ export default class EngineSyncer extends EventEmitter {
 
   start() {
     this.controller.start()
-
-    // Writing to an engine that has just died surfaces as an asynchronous EPIPE
-    // on the pipe rather than at the call site, and an unhandled stream error
-    // would take the renderer down. The death itself is reported via 'stopped'.
-    let {stdin} = this.controller.process || {}
-    if (stdin != null) stdin.on('error', noop)
   }
 
   async stop() {
