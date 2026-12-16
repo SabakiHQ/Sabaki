@@ -136,6 +136,15 @@ export function cycleAreaValue(value, steps) {
   return ((value + 1 + steps) % 3) - 1
 }
 
+// An empty value (`SBKV[]`) counts as missing, not as 0.
+export function getAnalysisValue(data, property) {
+  let values = data[property]
+  if (values == null || values[0] == null) return null
+
+  let value = values[0].trim()
+  return value === '' ? null : +value
+}
+
 // The file to open that was passed on the command line at launch, or null.
 // `argv[0]` is the binary; everything that isn't a file to open is filtered out:
 // flags (any leading '-', so Chromium's '--no-sandbox' and macOS's '-psn_...'
