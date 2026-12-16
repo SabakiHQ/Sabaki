@@ -136,10 +136,7 @@ export function cycleAreaValue(value, steps) {
   return ((value + 1 + steps) % 3) - 1
 }
 
-// The number stored in an analysis property (SBKV win rate, SBKS score lead)
-// of a node's data, or null when the property is missing or empty (`SBKV[]`),
-// so the analysis graph shows the node as unanalysed instead of as 0. Other
-// values are coerced with `+`, as before, so a malformed one is still NaN.
+// An empty value (`SBKV[]`) counts as missing, not as 0.
 export function getAnalysisValue(data, property) {
   let values = data[property]
   if (values == null || values[0] == null) return null
