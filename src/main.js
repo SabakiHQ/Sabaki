@@ -43,9 +43,12 @@ function newWindow(path) {
   buildMenu()
   setupWindowEventForwarding(window)
 
-  window.once('ready-to-show', () => {
-    window.show()
-  })
+  let show = () => {
+    if (window != null && !window.isVisible()) window.show()
+  }
+
+  window.once('ready-to-show', show)
+  window.webContents.once('did-finish-load', show)
 
   if (setting.get('window.maximized') === true) {
     window.maximize()
