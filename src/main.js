@@ -303,7 +303,6 @@ function setupIpcHandlers() {
   })
 
   // Shell
-  ipcMain.handle('shell:openExternal', (_, url) => shell.openExternal(url))
   ipcMain.handle('shell:showItemInFolder', (_, p) => shell.showItemInFolder(p))
 
   // Clipboard

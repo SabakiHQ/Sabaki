@@ -88,6 +88,14 @@ export function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+export function isWebUrl(url) {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol)
+  } catch (err) {
+    return false
+  }
+}
+
 export function getScore(board, areaMap, {komi = 0, handicap = 0} = {}) {
   let score = {
     area: [0, 0],
