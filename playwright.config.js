@@ -75,6 +75,11 @@ module.exports = defineConfig({
       dependencies: ['smoke'],
     },
     {
+      name: 'themes',
+      testMatch: /themes\.spec\.js/,
+      dependencies: ['smoke'],
+    },
+    {
       name: 'open-dialog-default-path',
       testMatch: /open-dialog-default-path\.spec\.js/,
       dependencies: ['smoke'],

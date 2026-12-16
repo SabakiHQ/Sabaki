@@ -286,6 +286,11 @@ exports.load = function () {
 exports.loadThemes = function () {
   let packagePath = (filename) =>
     path.join(exports.themesDirectory, filename, 'package.json')
+  // require() would also resolve, and run, a package.json.js
+  let readPackage = (filename) =>
+    JSON.parse(
+      fs.readFileSync(packagePath(filename), 'utf8').replace(/^\uFEFF/, ''),
+    )
   let friendlyName = (name) =>
     name
       .split('-')
@@ -298,7 +303,7 @@ exports.loadThemes = function () {
     .readdirSync(exports.themesDirectory)
     .map((x) => {
       try {
-        return Object.assign({}, require(packagePath(x)), {
+        return Object.assign({}, readPackage(x), {
           id: x,
           path: path.join(packagePath(x), '..'),
         })
