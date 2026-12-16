@@ -134,6 +134,75 @@ test.describe('Move Numbering', () => {
       expect(await moveNumberLabels(page)).toEqual([1, 2])
     })
 
+    test('numbers only nodes with a move', async ({page}) => {
+      await loadSgfStringAndWait(page, '(;SZ[19];C[Hint];B[dd];AW[qq];W[pp])')
+      await page.evaluate(() => window.__sabaki.goToEnd())
+      await setMoveNumbers(page, 'start')
+
+      expect(await moveNumberLabels(page)).toEqual([1, 2])
+    })
+
+    test('takes the move number from MN', async ({page}) => {
+      await loadSgfStringAndWait(page, '(;SZ[19];B[dd]MN[3];W[pp];B[dp])')
+      await page.evaluate(() => window.__sabaki.goToEnd())
+      await setMoveNumbers(page, 'start')
+
+      expect(await moveNumberLabels(page)).toEqual([3, 4, 5])
+    })
+
+    // MultiGo starts a diagram at 1 by setting MN[0] on the setup node before
+    // its first move.
+    test('takes the move number from MN on a node without a move', async ({
+      page,
+    }) => {
+      await loadSgfStringAndWait(
+        page,
+        '(;SZ[19];B[dd];W[pp](;B[dp])(;AB[qq]MN[0];B[pd];W[qf]))',
+      )
+      await gotoChildPath(page, [0, 0, 1, 0, 0])
+      await setMoveNumbers(page, 'start')
+
+      expect(await moveNumberLabels(page)).toEqual([1, 1, 2, 2])
+    })
+
+    test('counts a move in the root node', async ({page}) => {
+      await loadSgfStringAndWait(page, '(;SZ[19]B[dd];W[pp];B[dp])')
+      await setMoveNumbers(page, 'start')
+      expect(await moveNumberLabels(page)).toEqual([1])
+
+      await page.evaluate(() => window.__sabaki.goToEnd())
+      await waitForRender(page)
+      expect(await moveNumberLabels(page)).toEqual([1, 2, 3])
+    })
+
+    test('MN sets the number in a variation too', async ({page}) => {
+      await loadSgfStringAndWait(
+        page,
+        '(;SZ[19];B[dd];W[pp](;B[dp])(;B[tt]MN[0];W[pd];B[qf]))',
+      )
+      await gotoChildPath(page, [0, 0, 1, 0, 0])
+      await setMoveNumbers(page, 'variation')
+
+      expect(await moveNumberLabels(page)).toEqual([1, 2])
+    })
+
+    test('"from hotspot" sees a hotspot on the root node', async ({page}) => {
+      await loadSgfStringAndWait(page, '(;SZ[19]HO[1];B[dd];W[pp])')
+      await page.evaluate(() => window.__sabaki.goToEnd())
+      await setMoveNumbers(page, 'hotspot')
+
+      expect(await moveNumberLabels(page)).toEqual([1, 2])
+    })
+
+    test('ignores an MN that is no number', async ({page}) => {
+      await loadSgfStringAndWait(page, '(;SZ[19];B[dd];W[pp]MN[];B[dp]MN[x])')
+      await page.evaluate(() => window.__sabaki.goToEnd())
+      await setMoveNumbers(page, 'start')
+
+      expect(await boardLabels(page)).toHaveLength(3)
+      expect(await moveNumberLabels(page)).toEqual([1, 2, 3])
+    })
+
     // #965: enabling move numbers used to wipe every marker on the board, so
     // SGF triangles/squares/labels vanished. They must survive on the vertices
     // that don't carry a number.

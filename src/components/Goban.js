@@ -377,14 +377,6 @@ export default class Goban extends Component {
       let history = [gameTree.get(treePosition)]
       for (const node of gameTree.listNodesVertically(treePosition, -1, {})) {
         if (node.id === treePosition) continue // already added
-        if (node.parentId == null) {
-          // The root node is never numbered, but it can still be the branch
-          // point of a variation when it has more than one child.
-          if (moveNumbersType === 'variation' && node.children.length > 1) {
-            variation = true
-          }
-          break
-        }
         if (moveNumbersType === 'variation' && node.children.length > 1) {
           variation = true
           break
@@ -393,9 +385,7 @@ export default class Goban extends Component {
           hotspot = true
           break
         }
-        if (node.data.B != null || node.data.W != null) {
-          history.push(node)
-        }
+        history.push(node)
       }
       if (
         (moveNumbersType === 'variation' &&
@@ -410,13 +400,11 @@ export default class Goban extends Component {
       let moveNumber = 0
 
       for (let node of history) {
-        let vertex = [-1, -1]
+        let move = node.data.B || node.data.W
+        moveNumber = gametree.nextMoveNumber(node, moveNumber)
+        if (move == null) continue
 
-        if (node.data.B != null) vertex = sgf.parseVertex(node.data.B[0])
-        else if (node.data.W != null) vertex = sgf.parseVertex(node.data.W[0])
-
-        let [x, y] = vertex
-        moveNumber = node.data.MN != null ? +node.data.MN[0] : moveNumber + 1
+        let [x, y] = sgf.parseVertex(move[0])
 
         if (markerMap[y] != null && x < markerMap[y].length) {
           markerMap[y][x] = {type: 'label', label: moveNumber.toString()}
