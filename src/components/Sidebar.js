@@ -1,4 +1,5 @@
 import {h, Component} from 'preact'
+import * as gametree from '../modules/gametree.js'
 import sabaki from '../modules/sabaki.js'
 
 import SplitContainer from './helpers/SplitContainer.js'
@@ -34,14 +35,11 @@ export default class Sidebar extends Component {
     }
 
     this.handleSliderChange = ({percent}) => {
-      let moveNumber = Math.round(
-        (this.props.gameTree.getHeight() - 1) * percent,
-      )
-      sabaki.goToMoveNumber(moveNumber)
+      sabaki.goToLevel((this.props.gameTree.getHeight() - 1) * percent)
     }
 
     this.handleWinrateGraphChange = ({index}) => {
-      sabaki.goToMoveNumber(index)
+      sabaki.goToLevel(index)
     }
 
     this.handleSidebarSplitChange = ({sideSize}) => {
@@ -163,7 +161,7 @@ export default class Sidebar extends Component {
 
             h(Slider, {
               showSlider: showGameGraph,
-              text: level,
+              text: gametree.getMoveNumber(gameTree, treePosition),
               percent:
                 gameTree.getHeight() <= 1
                   ? 0

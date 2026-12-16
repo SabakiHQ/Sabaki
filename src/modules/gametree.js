@@ -152,6 +152,13 @@ export function nextMoveNumber(node, moveNumber) {
     : moveNumber
 }
 
+export function getMoveNumber(tree, id) {
+  return [...tree.listNodesVertically(id, -1, {})].reduceRight(
+    (moveNumber, node) => nextMoveNumber(node, moveNumber),
+    0,
+  )
+}
+
 export function getMatrixDict(tree) {
   let matrix = [...Array(tree.getHeight() + 1)].map((_) => [])
   let dict = {}

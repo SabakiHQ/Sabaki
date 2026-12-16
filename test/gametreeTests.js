@@ -56,4 +56,30 @@ describe('gametree', () => {
       assert.strictEqual(next({C: [''], MN: ['x']}, 4), 4)
     })
   })
+
+  describe('getMoveNumber', () => {
+    it('counts the moves up to a node, starting over at MN', () => {
+      let ids = []
+      let tree = gametree.new().mutate((draft) => {
+        let id = draft.root.id
+        for (let data of [
+          {C: ['Hint']},
+          {B: ['dd']},
+          {AW: ['qq']},
+          {W: ['pp']},
+          {AB: ['cc'], MN: ['0']},
+          {B: ['dp']},
+        ]) {
+          id = draft.appendNode(id, data)
+          ids.push(id)
+        }
+      })
+
+      assert.strictEqual(gametree.getMoveNumber(tree, tree.root.id), 0)
+      assert.deepStrictEqual(
+        ids.map((id) => gametree.getMoveNumber(tree, id)),
+        [0, 1, 1, 2, 0, 1],
+      )
+    })
+  })
 })
