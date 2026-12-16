@@ -1,6 +1,10 @@
 import assert from 'assert'
 
-import {cycleAreaValue, markupCleanupProperties} from '../src/modules/utils.js'
+import {
+  cycleAreaValue,
+  isWebUrl,
+  markupCleanupProperties,
+} from '../src/modules/utils.js'
 
 // cycleAreaValue backs the manual territory overrides in scoring/estimator mode.
 // Area values are -1 (white) / 0 (neutral) / 1 (black), and `steps` advances a
@@ -44,6 +48,41 @@ describe('markupCleanupProperties', () => {
         props.every((p) => typeof p === 'string' && /^[A-Z]+$/.test(p)),
         `${category} props should be SGF idents`,
       )
+    }
+  })
+})
+
+describe('isWebUrl', () => {
+  it('accepts http and https addresses', () => {
+    assert.ok(isWebUrl('https://sabaki.yichuanshen.de/'))
+    assert.ok(isWebUrl('http://example.com/theme?a=1#b'))
+    assert.ok(isWebUrl('HTTPS://EXAMPLE.COM'))
+  })
+
+  it('rejects every other scheme', () => {
+    for (let url of [
+      'file:///Applications/Calculator.app',
+      'file://server/share/run.exe',
+      'javascript:alert(1)',
+      'ms-msdt:/id',
+      'mailto:someone@example.com',
+      'ftp://example.com/theme.asar',
+      'httpx://example.com',
+    ]) {
+      assert.ok(!isWebUrl(url), url)
+    }
+  })
+
+  it('rejects what is not an absolute address', () => {
+    for (let url of [
+      '',
+      'example.com',
+      '/etc/passwd',
+      ' https',
+      null,
+      undefined,
+    ]) {
+      assert.ok(!isWebUrl(url), String(url))
     }
   })
 })

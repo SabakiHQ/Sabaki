@@ -124,7 +124,6 @@ window.sabaki = {
 
   // Shell
   shell: {
-    openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
     showItemInFolder: (p) => ipcRenderer.invoke('shell:showItemInFolder', p),
   },
 

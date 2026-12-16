@@ -60,4 +60,48 @@ test.describe('Themes', () => {
     expect(Object.keys(themes)).toEqual(['plain'])
     expect(await electronApp.evaluate(() => global.__themeCode)).toBeUndefined()
   })
+
+  // Electron hands a URL of any scheme to the system, which opens a file: URL
+  // with whatever application is registered for it.
+  test('links a homepage only when it is a web address', async ({page}) => {
+    await loadThemes(page, {
+      web: {
+        'package.json': JSON.stringify({
+          name: 'web-theme',
+          homepage: 'https://example.com/theme',
+        }),
+      },
+      local: {
+        'package.json': JSON.stringify({
+          name: 'local-theme',
+          author: 'Someone',
+          homepage: 'file:///Applications',
+        }),
+      },
+    })
+    await page.evaluate(() => {
+      window.__opened = []
+      require('electron').shell.openExternal = async (url) => {
+        window.__opened.push(url)
+      }
+
+      window.__sabaki.setState({preferencesTab: 'themes'})
+      window.__sabaki.openDrawer('preferences')
+    })
+
+    const meta = page.locator('#preferences .themes .meta')
+    const homepage = meta.locator('a.homepage')
+    const select = (id) =>
+      page.evaluate((id) => window.sabaki.setting.set('theme.current', id), id)
+
+    await select('web')
+    await homepage.click()
+    expect(await page.evaluate(() => window.__opened)).toEqual([
+      'https://example.com/theme',
+    ])
+
+    await select('local')
+    await expect(meta).toHaveText('by Someone')
+    await expect(homepage).toHaveCount(0)
+  })
 })

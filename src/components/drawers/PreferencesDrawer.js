@@ -15,6 +15,7 @@ import {
   noop,
   isWritableDirectory,
 } from '../../modules/helper.js'
+import {isWebUrl} from '../../modules/utils.js'
 import * as gtplogger from '../../modules/gtplogger.js'
 import Drawer from './Drawer.js'
 
@@ -435,7 +436,8 @@ class ThemesTab extends Component {
     this.handleLinkClick = (evt) => {
       evt.preventDefault()
 
-      shell.openExternal(evt.currentTarget.href)
+      let {href} = evt.currentTarget
+      if (isWebUrl(href)) shell.openExternal(href)
     }
 
     this.handleUninstallButton = async (evt) => {
@@ -491,6 +493,10 @@ class ThemesTab extends Component {
 
   render() {
     let currentTheme = setting.getThemes()[this.state.currentTheme]
+    let homepage =
+      currentTheme && isWebUrl(currentTheme.homepage)
+        ? currentTheme.homepage
+        : null
 
     return h(
       'div',
@@ -588,14 +594,14 @@ class ThemesTab extends Component {
             t((p) => `by ${p.author}`, {
               author: currentTheme.author,
             }),
-          currentTheme.author && currentTheme.homepage && ' — ',
-          currentTheme.homepage &&
+          currentTheme.author && homepage && ' — ',
+          homepage &&
             h(
               'a',
               {
                 class: 'homepage',
-                href: currentTheme.homepage,
-                title: currentTheme.homepage,
+                href: homepage,
+                title: homepage,
                 onClick: this.handleLinkClick,
               },
               t('Homepage'),
