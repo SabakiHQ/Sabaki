@@ -66,6 +66,19 @@ export function parseAnalysis(line, board, winrateFormat) {
   )
 }
 
+// Takes both values from the move with the best win rate. The score lead is NaN
+// when the engine reports none.
+export function summarizeAnalysis(variations) {
+  let best = variations.reduce((best, variation) =>
+    variation.winrate > best.winrate ? variation : best,
+  )
+
+  return {
+    winrate: best.winrate,
+    scoreLead: best.scoreLead == null ? NaN : best.scoreLead,
+  }
+}
+
 // KataGo's kata-analyze reports winrate as a float in [0,1]; the Leela-Zero
 // dialect reports an integer in ten-thousandths. Normalize either to a
 // percentage in [0,100], trusting the caller's known dialect and otherwise
