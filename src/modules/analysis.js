@@ -66,11 +66,8 @@ export function parseAnalysis(line, board, winrateFormat) {
   )
 }
 
-// Position-level summary of one analysis update: the win rate and score lead
-// of the variation with the highest win rate (the first one on a tie), so both
-// values describe the same move. The score lead is NaN when that variation has
-// none (Leela-Zero dialect), which keeps SBKS from being written. `variations`
-// must not be empty.
+// Takes both values from the move with the best win rate. The score lead is NaN
+// when the engine reports none.
 export function summarizeAnalysis(variations) {
   let best = variations.reduce((best, variation) =>
     variation.winrate > best.winrate ? variation : best,

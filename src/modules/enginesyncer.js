@@ -132,8 +132,6 @@ export default class EngineSyncer extends EventEmitter {
 
             if (line.startsWith('info ')) {
               let variations = parseAnalysis(line, board, winrateFormat)
-              // Ignore an update with no parseable variations: there is no move
-              // to take the win rate and score lead from.
               if (variations.length === 0) return
 
               this.analysis = {
