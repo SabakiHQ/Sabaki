@@ -128,6 +128,23 @@ export default class ThemeManager extends Component {
     return h(
       'section',
       {},
+      // Auto-detected stone foreground colors. These precede the theme
+      // stylesheet so an explicit theme rule wins at equal specificity.
+
+      h(
+        'style',
+        {},
+        blackStonePath != null &&
+          `.shudan-goban {
+                    --shudan-black-foreground-color: ${blackStoneForeground};
+                }`,
+
+        whiteStonePath != null &&
+          `.shudan-goban {
+                    --shudan-white-foreground-color: ${whiteStoneForeground};
+                }`,
+      ),
+
       // Theme stylesheet
 
       currentTheme != null &&
@@ -137,7 +154,7 @@ export default class ThemeManager extends Component {
           href: join(currentTheme.path, currentTheme.main || 'styles.css'),
         }),
 
-      // Custom images
+      // Custom images and background colors
 
       h(
         'style',
@@ -150,7 +167,6 @@ export default class ThemeManager extends Component {
                     )}');
                 } .shudan-goban {
                     --shudan-black-background-color: ${blackStoneBackground};
-                    --shudan-black-foreground-color: ${blackStoneForeground};
                 }`,
 
         whiteStonePath != null &&
@@ -161,7 +177,6 @@ export default class ThemeManager extends Component {
                     )}');
                 } .shudan-goban {
                     --shudan-white-background-color: ${whiteStoneBackground};
-                    --shudan-white-foreground-color: ${whiteStoneForeground};
                 }`,
 
         boardPath != null &&
