@@ -6,8 +6,10 @@ import {fromDimensions as newBoard} from '@sabaki/go-board'
 import {
   parseAnalysis,
   summarizeAnalysis,
+  getAnalysisProperties,
   getAnalysisHeatMapCell,
 } from '../src/modules/analysis.js'
+import * as gametree from '../src/modules/gametree.js'
 
 // These tests verify the GTP analysis parser (the SBKV / scoreLead extraction
 // path) against GOLDEN TRANSCRIPTS  (real `info ...` lines recorded from real
@@ -308,6 +310,47 @@ describe('summarizeAnalysis', () => {
       winrate: 75,
       scoreLead: -0.5,
     })
+  })
+})
+
+describe('getAnalysisProperties', () => {
+  it('keeps and rounds the values when Black is to move', () => {
+    assert.deepStrictEqual(
+      getAnalysisProperties({sign: 1, winrate: 55.126, scoreLead: 1.234}),
+      {SBKV: ['55.13'], SBKS: ['1.23']},
+    )
+  })
+
+  it("converts to Black's perspective when White is to move", () => {
+    assert.deepStrictEqual(
+      getAnalysisProperties({sign: -1, winrate: 55.126, scoreLead: 1.234}),
+      {SBKV: ['44.87'], SBKS: ['-1.23']},
+    )
+  })
+
+  it('keeps a score lead of 0', () => {
+    for (let sign of [1, -1]) {
+      assert.deepStrictEqual(
+        getAnalysisProperties({sign, winrate: 50, scoreLead: 0}),
+        {SBKV: ['50'], SBKS: ['0']},
+      )
+    }
+  })
+
+  it('removes an old SBKS from the node when there is no score lead', () => {
+    let {SBKV, SBKS} = getAnalysisProperties({
+      sign: -1,
+      winrate: 45,
+      scoreLead: NaN,
+    })
+    let tree = gametree.new({root: {data: {SBKV: ['60'], SBKS: ['3.5']}}})
+    let newTree = tree.mutate((draft) => {
+      draft.updateProperty(draft.root.id, 'SBKV', SBKV)
+      draft.updateProperty(draft.root.id, 'SBKS', SBKS)
+    })
+
+    assert.deepStrictEqual(tree.root.data, {SBKV: ['60'], SBKS: ['3.5']})
+    assert.deepStrictEqual(newTree.root.data, {SBKV: ['55']})
   })
 })
 
