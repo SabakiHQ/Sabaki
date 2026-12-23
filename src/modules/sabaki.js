@@ -11,6 +11,7 @@ import gtp from '@sabaki/gtp'
 import sgf from '@sabaki/sgf'
 
 import i18n from '../i18n.js'
+import {getAnalysisProperties} from './analysis.js'
 import EngineSyncer from './enginesyncer.js'
 import * as dialog from './dialog.js'
 import * as fileformats from './fileformats/index.js'
@@ -1914,21 +1915,11 @@ class Sabaki extends EventEmitter {
 
           if (syncer.analysis != null && syncer.treePosition != null) {
             let tree = this.state.gameTrees[this.state.gameIndex]
-            let {sign, winrate, scoreLead} = syncer.analysis
-            if (sign < 0) {
-              winrate = 100 - winrate
-              scoreLead = -scoreLead
-            }
+            let {SBKV, SBKS} = getAnalysisProperties(syncer.analysis)
 
             let newTree = tree.mutate((draft) => {
-              draft.updateProperty(syncer.treePosition, 'SBKV', [
-                (Math.round(winrate * 100) / 100).toString(),
-              ])
-              if (isFinite(scoreLead)) {
-                draft.updateProperty(syncer.treePosition, 'SBKS', [
-                  (Math.round(scoreLead * 100) / 100).toString(),
-                ])
-              }
+              draft.updateProperty(syncer.treePosition, 'SBKV', SBKV)
+              draft.updateProperty(syncer.treePosition, 'SBKS', SBKS)
             })
 
             this.setCurrentTreePosition(newTree, this.state.treePosition)
