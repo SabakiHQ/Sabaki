@@ -79,6 +79,19 @@ export function summarizeAnalysis(variations) {
   }
 }
 
+// The node properties for a position's analysis, from Black's perspective. SBKS
+// is null without a score lead, so that updateProperty() removes an old value.
+export function getAnalysisProperties({sign, winrate, scoreLead}) {
+  let toValue = (x) => [(Math.round(x * 100) / 100).toString()]
+
+  return {
+    SBKV: toValue(sign < 0 ? 100 - winrate : winrate),
+    SBKS: Number.isFinite(scoreLead)
+      ? toValue(sign < 0 ? -scoreLead : scoreLead)
+      : null,
+  }
+}
+
 // KataGo's kata-analyze reports winrate as a float in [0,1]; the Leela-Zero
 // dialect reports an integer in ten-thousandths. Normalize either to a
 // percentage in [0,100], trusting the caller's known dialect and otherwise
