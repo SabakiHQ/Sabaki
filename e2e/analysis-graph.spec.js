@@ -31,8 +31,8 @@ const SGF =
 async function loadGraph(page) {
   await loadSgfStringAndWait(page, SGF)
   // Show the game graph so the sidebar (and thus the analysis graph) is laid
-  // out with a real size. winrateData has non-null values, so the graph passes
-  // its visibility gate.
+  // out with a real size. The SGF has values for both metrics, so the graph
+  // passes its visibility gate in either mode.
   await page.evaluate(() => window.__sabaki.setState({showGameGraph: true}))
   await page.waitForSelector('#winrategraph', {timeout: 10000})
   await waitForRender(page)
@@ -70,6 +70,23 @@ const dataLinePath = (page) =>
   page.evaluate(() => {
     const p = document.querySelector('#winrategraph svg path[stroke="#eee"]')
     return p ? p.getAttribute('d') : null
+  })
+
+const graphHeight = (page) =>
+  page.evaluate(
+    () =>
+      document.querySelector('#winrategraph').getBoundingClientRect().height,
+  )
+
+// Difference between the measured height of the game tree graph and its box.
+const gameGraphMisfit = (page) =>
+  page.evaluate(() => {
+    let graph = document.querySelector('#graph')
+    let svg = graph.querySelector('svg')
+
+    return Math.abs(
+      svg.getAttribute('height') - graph.getBoundingClientRect().height,
+    )
   })
 
 // --- tests -----------------------------------------------------------------
@@ -162,17 +179,47 @@ test('the game tree graph is fitted again when the analysis graph appears', asyn
   await page.waitForSelector('#graph svg')
   await loadGraph(page)
 
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        let graph = document.querySelector('#graph')
-        let svg = graph.querySelector('svg')
-
-        return Math.abs(
-          svg.getAttribute('height') - graph.getBoundingClientRect().height,
-        )
-      }),
-    )
-    .toBeLessThan(1)
+  await expect.poll(() => gameGraphMisfit(page)).toBeLessThan(1)
   expect(pageErrors).toEqual([])
+})
+
+test.describe('Analysis Graph visibility', () => {
+  test.beforeEach(async ({page}) => {
+    await page.evaluate(() => window.__sabaki.setState({showGameGraph: true}))
+    await page.waitForSelector('#graph svg')
+  })
+
+  test('a file with only score leads shows the graph in score-lead mode', async ({
+    page,
+  }) => {
+    await loadSgfStringAndWait(
+      page,
+      '(;GM[1]FF[4]CA[UTF-8]SZ[19];B[dd]SBKS[1.5];W[pp]SBKS[-0.5])',
+    )
+    await setMetric(page, 'winrate')
+    await expect.poll(() => graphHeight(page)).toBe(0)
+
+    await setMetric(page, 'scoreLead')
+    await expect.poll(() => graphHeight(page)).toBeGreaterThan(0)
+    await expect.poll(() => gameGraphMisfit(page)).toBeLessThan(1)
+
+    await setMetric(page, 'winrate')
+    await expect.poll(() => graphHeight(page)).toBe(0)
+    await expect.poll(() => gameGraphMisfit(page)).toBeLessThan(1)
+  })
+
+  test('a file with only win rates hides the graph in score-lead mode', async ({
+    page,
+  }) => {
+    await loadSgfStringAndWait(
+      page,
+      '(;GM[1]FF[4]CA[UTF-8]SZ[19];B[dd]SBKV[55];W[pp]SBKV[48])',
+    )
+    await setMetric(page, 'winrate')
+    await expect.poll(() => graphHeight(page)).toBeGreaterThan(0)
+
+    await setMetric(page, 'scoreLead')
+    await expect.poll(() => graphHeight(page)).toBe(0)
+    await expect.poll(() => gameGraphMisfit(page)).toBeLessThan(1)
+  })
 })
