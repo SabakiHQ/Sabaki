@@ -385,3 +385,58 @@ export function getBoard(tree, id) {
 export function clearBoardCache() {
   boardCache = {}
 }
+
+// Returns the nodes that should carry move numbers up to `treePosition`,
+// paired with their 1-based move number. Setup/edit nodes without a move do
+// not consume a move number.
+export function getNumberedMoveNodes(
+  tree,
+  treePosition,
+  moveNumbersType = 'start',
+) {
+  let variation = false
+  let hotspot = false
+  let history = [tree.get(treePosition)]
+
+  for (const node of tree.listNodesVertically(treePosition, -1, {})) {
+    if (node.id === treePosition) continue // already added
+    if (node.parentId == null) {
+      // The root node is never numbered, but it can still be the branch
+      // point of a variation when it has more than one child.
+      if (moveNumbersType === 'variation' && node.children.length > 1) {
+        variation = true
+      }
+      break
+    }
+    if (moveNumbersType === 'variation' && node.children.length > 1) {
+      variation = true
+      break
+    }
+    if (moveNumbersType === 'hotspot' && node.data.HO != null) {
+      hotspot = true
+      break
+    }
+    history.push(node)
+  }
+
+  if (
+    (moveNumbersType === 'variation' && tree.onMainLine(treePosition)) ||
+    (moveNumbersType === 'variation' && !variation) ||
+    (moveNumbersType === 'hotspot' && !hotspot)
+  ) {
+    history = []
+  }
+
+  history.reverse()
+
+  let moveNumber = 0
+  let result = []
+
+  for (let node of history) {
+    if (node.data.B == null && node.data.W == null) continue
+
+    result.push({node, moveNumber: ++moveNumber})
+  }
+
+  return result
+}
