@@ -3,6 +3,56 @@ import assert from 'assert'
 import * as gametree from '../src/modules/gametree.js'
 
 describe('gametree', () => {
+  describe('getNumberedMoveNodes', () => {
+    let buildTree = (nodes) => {
+      let tree = gametree.new()
+      let parentId = tree.root.id
+
+      for (let data of nodes) {
+        tree = tree.mutate((draft) => {
+          parentId = draft.appendNode(parentId, data)
+        })
+      }
+
+      return {tree, treePosition: parentId}
+    }
+
+    it('does not count setup/edit nodes as moves', () => {
+      let {tree, treePosition} = buildTree([
+        {AB: ['dd', 'pp'], AW: ['dp']}, // edited position
+        {AB: ['dd', 'pp'], AW: ['dp', 'pd']}, // edited again
+        {B: ['qq']},
+      ])
+
+      let moves = gametree.getNumberedMoveNodes(tree, treePosition)
+
+      assert.deepStrictEqual(
+        moves.map(({node, moveNumber}) => [
+          node.data.B ?? node.data.W,
+          moveNumber,
+        ]),
+        [[['qq'], 1]],
+      )
+    })
+
+    it('numbers consecutive moves starting at one and counts passes', () => {
+      let {tree, treePosition} = buildTree([
+        {AB: ['dd']},
+        {B: ['qq']},
+        {W: ['pq']},
+        {B: []},
+        {W: ['po']},
+      ])
+
+      let moves = gametree.getNumberedMoveNodes(tree, treePosition)
+
+      assert.deepStrictEqual(
+        moves.map(({moveNumber}) => moveNumber),
+        [1, 2, 3, 4],
+      )
+    })
+  })
+
   describe('getBoard', () => {
     let boardOf = (size) => {
       let tree = gametree.new().mutate((draft) => {
