@@ -1,4 +1,4 @@
-import assert from 'assert'
+import assert from 'assert/strict'
 
 import {
   getCenterColor,
@@ -40,12 +40,18 @@ describe('stonecolor', () => {
       assert.strictEqual(getForeground([200, 0, 0]), 'white')
       assert.strictEqual(getForeground([255, 255, 0]), 'black')
     })
+
+    // The center of the red stones in the Starfield theme: black has a
+    // contrast ratio of 6.3 on it, white of 3.4.
+    it('picks the color with the higher contrast on a saturated stone', () => {
+      assert.strictEqual(getForeground([255, 75, 0]), 'black')
+    })
   })
 
   describe('getLuminance', () => {
-    it('ranges from 0 to 255', () => {
+    it('ranges from 0 to 1', () => {
       assert.strictEqual(getLuminance([0, 0, 0]), 0)
-      assert.ok(Math.abs(getLuminance([255, 255, 255]) - 255) < 1e-9)
+      assert.ok(Math.abs(getLuminance([255, 255, 255]) - 1) < 1e-9)
     })
   })
 
