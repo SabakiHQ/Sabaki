@@ -35,4 +35,25 @@ describe('gametree', () => {
       assert.deepEqual(dimensions(boardOf('9:13.5')), [9, 19])
     })
   })
+
+  describe('nextMoveNumber', () => {
+    let next = (data, moveNumber) => gametree.nextMoveNumber({data}, moveNumber)
+
+    it('counts nodes with a move', () => {
+      assert.strictEqual(next({B: ['dd']}, 4), 5)
+      assert.strictEqual(next({W: ['']}, 4), 5)
+      assert.strictEqual(next({C: ['Hint']}, 4), 4)
+      assert.strictEqual(next({AB: ['dd']}, 4), 4)
+    })
+
+    it('takes the number from MN, also without a move', () => {
+      assert.strictEqual(next({B: ['dd'], MN: ['3']}, 10), 3)
+      assert.strictEqual(next({AE: ['dd'], MN: ['0']}, 10), 0)
+    })
+
+    it('ignores an MN that is no number', () => {
+      assert.strictEqual(next({B: ['dd'], MN: ['']}, 4), 5)
+      assert.strictEqual(next({C: [''], MN: ['x']}, 4), 4)
+    })
+  })
 })

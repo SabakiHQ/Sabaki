@@ -143,6 +143,15 @@ export function setGameInfo(tree, data) {
   })
 }
 
+export function nextMoveNumber(node, moveNumber) {
+  let number = node.data.MN == null ? NaN : parseInt(node.data.MN[0], 10)
+  if (!isNaN(number)) return number
+
+  return node.data.B != null || node.data.W != null
+    ? moveNumber + 1
+    : moveNumber
+}
+
 export function getMatrixDict(tree) {
   let matrix = [...Array(tree.getHeight() + 1)].map((_) => [])
   let dict = {}
