@@ -248,4 +248,114 @@ test.describe('Move Numbering', () => {
       expect(state).toBe('start')
     })
   })
+
+  // #964: the sidebar and "Go to Move Number" counted every node, so a setup
+  // or comment node put them ahead of the moves on the board.
+  test.describe('outside the board', () => {
+    const PROBLEM = '(;SZ[19]AB[dd];C[Hint];B[pd];AW[qq];W[dp];B[pp];C[Done])'
+
+    const counter = (page) => page.locator('#slider .inner span')
+    const currentMove = (page) =>
+      page.evaluate(() => {
+        const {gameTrees, gameIndex, treePosition} = window.__sabaki.state
+        const {B, W} = gameTrees[gameIndex].get(treePosition).data
+        return (B || W || [null])[0]
+      })
+
+    test.beforeEach(async ({page}) => {
+      await page.evaluate(() =>
+        window.__sabaki.setState({showSidebar: true, showGameGraph: true}),
+      )
+      await loadSgfStringAndWait(page, PROBLEM)
+    })
+
+    test('the sidebar counter counts moves', async ({page}) => {
+      for (const [steps, number] of [
+        [0, '0'],
+        [1, '0'],
+        [2, '1'],
+        [3, '1'],
+        [4, '2'],
+        [6, '3'],
+      ]) {
+        await gotoChildPath(page, Array(steps).fill(0))
+        await expect(counter(page)).toHaveText(number)
+      }
+    })
+
+    // A move in the root, a comment node, setup nodes and two MN, one of them
+    // on a node without a move.
+    test('the sidebar shows the number on the current stone', async ({
+      page,
+    }) => {
+      await loadSgfStringAndWait(
+        page,
+        '(;SZ[19]B[aa];C[Hint];W[bb];AB[qq];B[cc]MN[7];W[dd];AE[qq]MN[0];B[ee];W[ff])',
+      )
+      await setMoveNumbers(page, 'start')
+
+      const stoneLabel = () =>
+        page.evaluate(() => {
+          const {gameTrees, gameIndex, treePosition} = window.__sabaki.state
+          const {B, W} = gameTrees[gameIndex].get(treePosition).data
+          if (B == null && W == null) return null
+
+          const [x, y] = [...(B || W)[0]].map((c) => c.charCodeAt(0) - 97)
+          return document.querySelector(
+            `.shudan-vertex[data-x="${x}"][data-y="${y}"] .shudan-marker`,
+          ).textContent
+        })
+
+      for (const [steps, number, isMove] of [
+        [0, '1', true],
+        [1, '1', false],
+        [2, '2', true],
+        [3, '2', false],
+        [4, '7', true],
+        [5, '8', true],
+        [6, '0', false],
+        [7, '1', true],
+        [8, '2', true],
+      ]) {
+        await gotoChildPath(page, Array(steps).fill(0))
+        await expect(counter(page)).toHaveText(number)
+        if (isMove) await expect.poll(stoneLabel).toBe(number)
+      }
+    })
+
+    test('going to a move number finds that move', async ({page}) => {
+      for (const [number, vertex] of [
+        [1, 'pd'],
+        [3, 'pp'],
+        [2, 'dp'],
+        [0, null],
+      ]) {
+        await page.evaluate((n) => window.__sabaki.goToMoveNumber(n), number)
+        expect(await currentMove(page)).toBe(vertex)
+      }
+    })
+
+    test('a number past the last move goes to the end', async ({page}) => {
+      await page.evaluate(() => window.__sabaki.goToMoveNumber(50))
+      expect(
+        await page.evaluate(() => {
+          const {gameTrees, treePosition} = window.__sabaki.state
+          return gameTrees[0].getLevel(treePosition)
+        }),
+      ).toBe(6)
+    })
+
+    test('the slider still reaches every node', async ({page}) => {
+      const box = await page.locator('#slider .inner').boundingBox()
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1)
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const {gameTrees, treePosition} = window.__sabaki.state
+            return gameTrees[0].getLevel(treePosition)
+          }),
+        )
+        .toBe(6)
+    })
+  })
 })

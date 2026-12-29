@@ -1618,9 +1618,28 @@ class Sabaki extends EventEmitter {
 
     let {gameTrees, gameIndex, gameCurrents} = this.state
     let tree = gameTrees[gameIndex]
+    let moveNumber = 0
+
+    number = Math.round(number)
+    if (number === 0) return this.setCurrentTreePosition(tree, tree.root.id)
+
+    for (let node of tree.listCurrentNodes(gameCurrents[gameIndex])) {
+      moveNumber = gametree.nextMoveNumber(node, moveNumber)
+
+      if (moveNumber === number) {
+        return this.setCurrentTreePosition(tree, node.id)
+      }
+    }
+
+    this.goToEnd()
+  }
+
+  goToLevel(level) {
+    let {gameTrees, gameIndex, gameCurrents} = this.state
+    let tree = gameTrees[gameIndex]
     let node = tree.navigate(
       tree.root.id,
-      Math.round(number),
+      Math.max(0, Math.round(level)),
       gameCurrents[gameIndex],
     )
 
