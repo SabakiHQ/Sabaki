@@ -1,4 +1,4 @@
-import assert from 'assert'
+import assert from 'assert/strict'
 import {readFileSync, existsSync} from 'fs'
 import {join} from 'path'
 import {fromDimensions as newBoard} from '@sabaki/go-board'

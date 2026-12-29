@@ -1,4 +1,4 @@
-import assert from 'assert'
+import assert from 'assert/strict'
 import {gib} from '../src/modules/fileformats/index.js'
 
 describe('gib', () => {

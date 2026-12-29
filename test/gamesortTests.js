@@ -1,4 +1,4 @@
-import assert from 'assert'
+import assert from 'assert/strict'
 import * as fileformats from '../src/modules/fileformats/index.js'
 import * as gamesort from '../src/modules/gamesort.js'
 

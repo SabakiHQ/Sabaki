@@ -1,4 +1,4 @@
-import assert from 'assert'
+import assert from 'assert/strict'
 import {ugf} from '../src/modules/fileformats/index.js'
 
 describe('ugf', () => {
@@ -32,12 +32,11 @@ describe('ugf', () => {
     it('should parse reviews with comments and variations', () => {
       let tree = ugf.parseFile(`${__dirname}/ugf/review.ugi`)[0]
 
-      assert.equal(
-        tree.root.data.C,
+      assert.deepEqual(tree.root.data.C, [
         `apetresc 2k?: Let's begin and enjoy a great game.
 ken03110 2k : Hi!
 `,
-      )
+      ])
     })
   })
 })

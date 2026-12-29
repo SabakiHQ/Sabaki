@@ -1,4 +1,4 @@
-import assert from 'assert'
+import assert from 'assert/strict'
 import {existsSync, readFileSync, readdirSync, statSync} from 'fs'
 import {builtinModules, createRequire} from 'module'
 import {fileURLToPath} from 'url'
