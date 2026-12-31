@@ -159,4 +159,150 @@ test.describe('Engine Analysis Integration', () => {
       await detachAndWait(page, [syncerId])
     }
   })
+
+  // #1154: every command to a slow engine waits for the ones before it, so
+  // Sabaki asks for the next analysis while earlier requests are still queued.
+  // Input stops a running analysis, so the engine only ever runs the last
+  // command it was sent.
+  test.describe('with an engine that is slow to answer', () => {
+    const DELAY = 400
+    let syncerId
+
+    test.beforeEach(async ({page}) => {
+      await page.evaluate(() =>
+        window.sabaki.setting.set('game.navigation_analysis_delay', 20),
+      )
+      ;[syncerId] = await attachAndWaitForEngines(page, [
+        {
+          name: 'SlowEngine',
+          path: process.execPath,
+          args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --delay ${DELAY}`,
+        },
+      ])
+
+      await page.evaluate((id) => {
+        const s = window.__sabaki
+        const syncer = s.state.attachedEngineSyncers.find((x) => x.id === id)
+
+        window.__sent = []
+        syncer.controller.on('command-sent', ({command}) => {
+          window.__sent.push([command.name, ...command.args].join(' '))
+        })
+        s.startAnalysis(id)
+      }, syncerId)
+      await expectAnalysis(page, 'B')
+    })
+
+    test.afterEach(async ({page}) => {
+      await page.evaluate(() => window.__sabaki.stopAnalysis())
+      await detachAndWait(page, [syncerId])
+    })
+
+    const getAnalysis = (page) =>
+      page.evaluate(() => {
+        const {analysis, analysisTreePosition, treePosition} =
+          window.__sabaki.state
+        const [name, color] = window.__sent.at(-1).split(' ')
+
+        return {
+          running: name === 'kata-analyze' ? color : null,
+          shown:
+            analysis != null && analysisTreePosition === treePosition
+              ? analysis.sign > 0
+                ? 'B'
+                : 'W'
+              : null,
+        }
+      })
+
+    async function expectAnalysis(page, color) {
+      const expected = {running: color, shown: color}
+
+      await expect
+        .poll(() => getAnalysis(page), {timeout: 10 * DELAY})
+        .toEqual(expected)
+
+      // Nothing else was waiting to be sent.
+      await page.waitForTimeout(2 * DELAY)
+      expect(await getAnalysis(page)).toEqual(expected)
+    }
+
+    const waitForCommand = (page, name) =>
+      page.waitForFunction(
+        (name) => window.__sent.some((x) => x.split(' ')[0] === name),
+        name,
+      )
+
+    async function playMoves(page, vertices) {
+      for (const vertex of vertices) {
+        await page.evaluate((v) => window.__sabaki.makeMove(v), vertex)
+        await page.waitForTimeout(60)
+      }
+    }
+
+    const toggleAnalysis = (page) =>
+      page.evaluate((id) => {
+        const s = window.__sabaki
+
+        if (s.state.analyzingEngineSyncerId == null) s.startAnalysis(id)
+        else s.stopAnalysis()
+      }, syncerId)
+
+    test('analyzes the last of several quick moves', async ({page}) => {
+      await playMoves(page, [
+        [3, 3],
+        [15, 3],
+        [3, 15],
+      ])
+      await expectAnalysis(page, 'W')
+    })
+
+    test('does not start an analysis that was turned off meanwhile', async ({
+      page,
+    }) => {
+      await playMoves(page, [
+        [3, 3],
+        [15, 3],
+      ])
+      await toggleAnalysis(page)
+      await page.waitForTimeout(6 * DELAY)
+
+      expect(await getAnalysis(page)).toEqual({running: null, shown: null})
+    })
+
+    test('shows the analysis when it is turned off and on during a move', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await waitForCommand(page, 'play')
+      await toggleAnalysis(page)
+      await toggleAnalysis(page)
+      await expectAnalysis(page, 'W')
+    })
+
+    test('follows the next move after being turned off and on repeatedly', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      for (let i = 0; i < 4; i++) await toggleAnalysis(page)
+      await expectAnalysis(page, 'W')
+
+      await playMoves(page, [[15, 3]])
+      await expectAnalysis(page, 'B')
+    })
+
+    test('follows a step back while the same engine generates a move', async ({
+      page,
+    }) => {
+      await page.evaluate((id) => {
+        const s = window.__sabaki
+
+        s.setState({whiteEngineSyncerId: id})
+        s.makeMove([3, 3], {generateEngineMove: true})
+      }, syncerId)
+      await waitForCommand(page, 'genmove')
+      await page.evaluate(() => window.__sabaki.goStep(-1))
+      await expectAnalysis(page, 'B')
+    })
+  })
 })

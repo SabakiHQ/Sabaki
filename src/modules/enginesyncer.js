@@ -146,7 +146,10 @@ export default class EngineSyncer extends EventEmitter {
               this.treePosition = null
             }
           })
-        } else if (this.treePosition != null) {
+        } else if (
+          command.name !== 'protocol_version' &&
+          this.treePosition != null
+        ) {
           // Invalidate treePosition
 
           let prevHistory = JSON.parse(
@@ -162,6 +165,17 @@ export default class EngineSyncer extends EventEmitter {
         }
       },
     )
+
+    // sendAbort() only stops an analysis that is already running, so one that
+    // starts with other commands queued behind it has missed its interrupt.
+    this.controller.on('command-sent', ({command}) => {
+      if (
+        setting.get('engines.analyze_commands').includes(command.name) &&
+        this.stateTracker._queue.length > 0
+      ) {
+        this.sendAbort()
+      }
+    })
 
     // Sync properties
 

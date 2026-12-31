@@ -2307,8 +2307,11 @@ class Sabaki extends EventEmitter {
     let syncer = this.inferredState.analyzingEngineSyncer
     if (syncer == null || syncer.suspended) return
 
+    let requestId = (this.analysisRequestId = uuid())
     let synced = await this.syncEngine(syncer.id, treePosition)
-    if (!synced) return
+
+    // Superseded by a newer request, or analysis was turned off.
+    if (!synced || requestId !== this.analysisRequestId) return
 
     let commandName = setting
       .get('engines.analyze_commands')
@@ -2360,6 +2363,8 @@ class Sabaki extends EventEmitter {
   }
 
   stopAnalysis() {
+    this.analysisRequestId = null
+
     let syncer = this.inferredState.analyzingEngineSyncer
 
     if (syncer != null) {

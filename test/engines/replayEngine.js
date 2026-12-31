@@ -16,8 +16,12 @@
 //     `protocol_version` via EngineSyncer.sendAbort, NOT a GTP `stop`, so closing
 //     only on `stop` would leave the response open and desync the controller.)
 //
+// With --delay every line of output arrives that many ms late, while input is
+// read at once, like an engine behind a slow connection.
+//
 // Usage (args, parsed loosely):
 //   node replayEngine.js --transcript <path> [--analyze-command kata-analyze]
+//     [--delay <ms>]
 
 const {createInterface} = require('readline')
 const {readFileSync} = require('fs')
@@ -30,6 +34,7 @@ const opt = (name, fallback) => {
 
 const transcriptPath = opt('--transcript')
 const analyzeCommand = opt('--analyze-command', 'kata-analyze')
+const delay = +opt('--delay', '0')
 
 // Fail fast and loud on a missing/unreadable/empty transcript. Otherwise the
 // engine would just stream nothing, surfacing only as an opaque e2e timeout
@@ -75,7 +80,8 @@ const baseCommands = [
 ]
 const supported = [...new Set([...baseCommands, analyzeCommand])]
 
-const out = (s) => process.stdout.write(s)
+const write = (s) => process.stdout.write(s)
+const out = (s) => (delay > 0 ? setTimeout(write, delay, s) : write(s))
 const ok = (content = '') => out(`= ${content}\n\n`)
 const err = (msg) => out(`? ${msg}\n\n`)
 
