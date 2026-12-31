@@ -188,6 +188,20 @@ test.describe('Engine Analysis Integration', () => {
         syncer.controller.on('command-sent', ({command}) => {
           window.__sent.push([command.name, ...command.args].join(' '))
         })
+
+        // Every result is saved on its node, even if a later one replaces it.
+        window.__wrongSide = []
+        syncer.on('analysis-update', () => {
+          const {analysis, treePosition} = syncer
+
+          if (
+            analysis != null &&
+            treePosition != null &&
+            analysis.sign !== s.getPlayer(treePosition)
+          ) {
+            window.__wrongSide.push(treePosition)
+          }
+        })
         s.startAnalysis(id)
       }, syncerId)
       await expectAnalysis(page, 'B')
@@ -225,6 +239,7 @@ test.describe('Engine Analysis Integration', () => {
       // Nothing else was waiting to be sent.
       await page.waitForTimeout(2 * DELAY)
       expect(await getAnalysis(page)).toEqual(expected)
+      expect(await page.evaluate(() => window.__wrongSide)).toEqual([])
     }
 
     const waitForCommand = (page, name) =>
@@ -291,15 +306,28 @@ test.describe('Engine Analysis Integration', () => {
       await expectAnalysis(page, 'B')
     })
 
-    test('follows a step back while the same engine generates a move', async ({
-      page,
-    }) => {
-      await page.evaluate((id) => {
+    const playAgainstEngine = (page) =>
+      page.evaluate((id) => {
         const s = window.__sabaki
 
         s.setState({whiteEngineSyncerId: id})
         s.makeMove([3, 3], {generateEngineMove: true})
       }, syncerId)
+
+    test('analyzes a move that the same engine generated', async ({page}) => {
+      await playAgainstEngine(page)
+      await waitForCommand(page, 'genmove')
+      await page.waitForFunction(() => {
+        const {gameTrees, gameIndex, treePosition} = window.__sabaki.state
+        return gameTrees[gameIndex].get(treePosition).data.W != null
+      })
+      await expectAnalysis(page, 'B')
+    })
+
+    test('follows a step back while the same engine generates a move', async ({
+      page,
+    }) => {
+      await playAgainstEngine(page)
       await waitForCommand(page, 'genmove')
       await page.evaluate(() => window.__sabaki.goStep(-1))
       await expectAnalysis(page, 'B')

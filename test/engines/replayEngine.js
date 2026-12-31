@@ -157,7 +157,7 @@ createInterface({input: process.stdin}).on('line', (raw) => {
       return ok('pass')
     case 'quit':
       ok()
-      return process.exit(0)
+      return setTimeout(() => process.exit(0), delay)
     default:
       // Be lenient about board-setup commands (boardsize, clear_board, komi,
       // play, undo, handicap, …) so position sync never fails.

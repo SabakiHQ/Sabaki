@@ -2324,6 +2324,7 @@ class Sabaki extends EventEmitter {
       syncer.queueCommand({
         name: commandName,
         args: [color, interval],
+        treePosition,
       })
     } catch (err) {}
   }

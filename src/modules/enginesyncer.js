@@ -118,6 +118,7 @@ export default class EngineSyncer extends EventEmitter {
         ) {
           // Handle analysis commands
 
+          let {treePosition} = command
           let sign = command.args[0].toUpperCase() === 'W' ? -1 : 1
           let boardsize = this.stateTracker.state.boardsize || [19, 19]
           let board = newBoard(...boardsize)
@@ -131,6 +132,11 @@ export default class EngineSyncer extends EventEmitter {
             // Parse analysis info
 
             if (line.startsWith('info ')) {
+              // The engine's board changed between queueing and sending this.
+              if (treePosition != null && treePosition !== this.treePosition) {
+                return
+              }
+
               let variations = parseAnalysis(line, board, winrateFormat)
               if (variations.length === 0) return
 
@@ -168,11 +174,13 @@ export default class EngineSyncer extends EventEmitter {
 
     // sendAbort() only stops an analysis that is already running, so one that
     // starts with other commands queued behind it has missed its interrupt.
-    this.controller.on('command-sent', ({command}) => {
+    this.controller.on('command-sent', async ({command}) => {
       if (
         setting.get('engines.analyze_commands').includes(command.name) &&
         this.stateTracker._queue.length > 0
       ) {
+        // Later listeners should see this command before the interrupt.
+        await null
         this.sendAbort()
       }
     })
