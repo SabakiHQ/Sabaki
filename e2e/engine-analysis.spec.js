@@ -36,6 +36,11 @@ const REPLAY_ENGINE = path.resolve(
 // opening, whose ~50% eval varies by engine/net and would make the check vacuous.
 const SGF = path.join(RES, 'sgf', 'endgame-9.sgf')
 const TRANSCRIPT = path.join(RES, 'katago-1.16.4', 'endgame-9.kata-analyze.txt')
+const LZ_TRANSCRIPT = path.join(
+  RES,
+  'katago-1.16.4',
+  'endgame-9.lz-analyze.txt',
+)
 
 test.describe('Engine Analysis Integration', () => {
   test('replayed KataGo analysis writes decisive SBKV and SBKS onto the current node', async ({
@@ -106,6 +111,49 @@ test.describe('Engine Analysis Integration', () => {
       expect(Number.isFinite(scoreLead)).toBe(true)
       expect(scoreLead).toBeGreaterThan(1)
       expect(scoreLead).toBeLessThan(50)
+    } finally {
+      await page.evaluate(() => window.__sabaki.stopAnalysis())
+      await detachAndWait(page, [syncerId])
+    }
+  })
+
+  test('re-analyzing with an engine without score lead removes the old SBKS', async ({
+    page,
+  }) => {
+    await loadSgfAndWait(page, SGF)
+    await page.evaluate(() => {
+      const s = window.__sabaki
+      s.goToEnd()
+
+      const {gameTrees, gameIndex, treePosition} = s.state
+      const newTree = gameTrees[gameIndex].mutate((draft) => {
+        draft.updateProperty(treePosition, 'SBKV', ['1'])
+        draft.updateProperty(treePosition, 'SBKS', ['-20'])
+      })
+      s.setCurrentTreePosition(newTree, treePosition)
+    })
+
+    const [syncerId] = await attachAndWaitForEngines(page, [
+      {
+        name: 'ReplayEngine',
+        path: process.execPath,
+        args: `"${REPLAY_ENGINE}" --transcript "${LZ_TRANSCRIPT}" --analyze-command lz-analyze`,
+      },
+    ])
+
+    try {
+      await page.evaluate((id) => window.__sabaki.startAnalysis(id), syncerId)
+
+      const getData = () => {
+        const s = window.__sabaki
+        const tree = s.state.gameTrees[s.state.gameIndex]
+        return tree.get(s.state.treePosition).data
+      }
+
+      await expect
+        .poll(async () => (await page.evaluate(getData)).SBKV, {timeout: 15000})
+        .not.toEqual(['1'])
+      expect((await page.evaluate(getData)).SBKS).toBeUndefined()
     } finally {
       await page.evaluate(() => window.__sabaki.stopAnalysis())
       await detachAndWait(page, [syncerId])
