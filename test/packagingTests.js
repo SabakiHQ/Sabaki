@@ -4,6 +4,7 @@ import {builtinModules, createRequire} from 'module'
 import {fileURLToPath} from 'url'
 import {basename, dirname, join, relative, sep} from 'path'
 import {Minimatch} from 'minimatch'
+import {checksumFile, checksums, iconSizes} from '../ci/compileMacIcon.js'
 
 // The packaged app is not the repo: electron-builder copies only what
 // package.json's build.files allows into app.asar. The main process
@@ -317,5 +318,60 @@ describe('packaged app contents (build.files)', () => {
     ].filter((file) => isPackaged(file))
 
     assert.deepStrictEqual(shipped, [])
+  })
+})
+
+// macOS 26 and later take the layered icon from Assets.car, looked up by
+// CFBundleIconName. electron-builder only copies that file, so nothing in a
+// build notices when it no longer belongs to build/AppIcon.icon.
+describe('macOS app icon', () => {
+  let build = join(root, 'build')
+  let {mac} = pkg.build
+  let iconName = mac.extendInfo?.CFBundleIconName
+
+  it('ships Assets.car with the icon CFBundleIconName asks for', () => {
+    assert.ok(iconName, 'build.mac.extendInfo sets no CFBundleIconName')
+    assert.ok(existsSync(join(build, `${iconName}.icon`, 'icon.json')))
+    assert.deepEqual(
+      mac.extraResources.filter(({to}) => to === 'Assets.car'),
+      [{from: 'build/Assets.car', to: 'Assets.car'}],
+    )
+    assert.ok(
+      readFileSync(join(build, 'Assets.car')).includes(`${iconName}.iconstack`),
+      `Assets.car holds no layered icon named ${iconName}`,
+    )
+
+    // An .icon file here would make every macOS build need Xcode 26.
+    assert.ok(!mac.icon?.endsWith('.icon'))
+  })
+
+  it('has an Assets.car compiled from the current .icon', () => {
+    assert.equal(
+      readFileSync(checksumFile, 'utf8').replace(/\r\n/g, '\n'),
+      checksums(),
+      'build/AppIcon.icon, build/icon.icns or build/Assets.car changed on its own. Run `npm run icon:macos` on a Mac with Xcode 26 or newer and commit the result.',
+    )
+  })
+
+  // macOS 15 and older show the bitmaps in Assets.car. The ones actool renders
+  // from the .icon are named like AppIcon16x16_NSAppearanceNameSystem_<id>.png.
+  it('holds only bitmaps from icon.icns for older macOS versions', () => {
+    let car = readFileSync(join(build, 'Assets.car'), 'latin1')
+    let bitmaps = new Set(car.match(/[\w@-]+\.png/g))
+
+    assert.deepEqual(
+      [...bitmaps].sort(),
+      iconSizes.map(({filename}) => filename).sort(),
+    )
+  })
+
+  it('uses every layer image of the .icon', () => {
+    let icon = join(build, `${iconName}.icon`)
+    let {groups} = JSON.parse(readFileSync(join(icon, 'icon.json'), 'utf8'))
+    let images = groups.flatMap(({layers}) =>
+      layers.map((layer) => layer['image-name']),
+    )
+
+    assert.deepEqual(images.sort(), readdirSync(join(icon, 'Assets')).sort())
   })
 })
