@@ -1,6 +1,7 @@
 import {join} from 'path'
 import {h, Component} from 'preact'
 import sabaki from '../modules/sabaki.js'
+import {getCenterColor, getForeground} from '../modules/stonecolor.js'
 import ColorThief from '@mariotacke/color-thief'
 
 const setting = {
@@ -13,18 +14,38 @@ const setting = {
 }
 const colorThief = new ColorThief()
 
+async function loadImage(path) {
+  let img = new Image()
+  img.src = path
+  await new Promise((resolve) => img.addEventListener('load', resolve))
+
+  return img
+}
+
 async function getColorFromPath(path) {
   try {
-    let img = new Image()
-    img.src = path
-    await new Promise((resolve) => img.addEventListener('load', resolve))
-
-    return colorThief.getColor(img)
+    return colorThief.getColor(await loadImage(path))
   } catch (err) {}
 }
 
-function getForeground([r, g, b]) {
-  return Math.max(r, g, b) < 255 / 2 ? 'white' : 'black'
+// The dominant color can come from the edge or the shadow of a stone, but labels
+// sit on its center, so that's what their color has to contrast with.
+async function getForegroundFromPath(path) {
+  try {
+    let img = await loadImage(path)
+    let size = 64
+    let canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+
+    let ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0, size, size)
+
+    let color =
+      getCenterColor(ctx.getImageData(0, 0, size, size)) ??
+      colorThief.getColor(img)
+
+    return getForeground(color)
+  } catch (err) {}
 }
 
 export default class ThemeManager extends Component {
@@ -90,19 +111,25 @@ export default class ThemeManager extends Component {
     }
 
     if (blackStonePath != null && prevState.blackStonePath !== blackStonePath) {
-      getColorFromPath(blackStonePath).then((color) =>
+      Promise.all([
+        getColorFromPath(blackStonePath),
+        getForegroundFromPath(blackStonePath),
+      ]).then(([color, foreground]) =>
         this.setState({
           blackStoneBackground: color ? `rgb(${color.join(',')})` : undefined,
-          blackStoneForeground: color ? getForeground(color) : undefined,
+          blackStoneForeground: foreground,
         }),
       )
     }
 
     if (whiteStonePath != null && prevState.whiteStonePath !== whiteStonePath) {
-      getColorFromPath(whiteStonePath).then((color) =>
+      Promise.all([
+        getColorFromPath(whiteStonePath),
+        getForegroundFromPath(whiteStonePath),
+      ]).then(([color, foreground]) =>
         this.setState({
           whiteStoneBackground: color ? `rgb(${color.join(',')})` : undefined,
-          whiteStoneForeground: color ? getForeground(color) : undefined,
+          whiteStoneForeground: foreground,
         }),
       )
     }
