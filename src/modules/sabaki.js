@@ -289,6 +289,14 @@ class Sabaki extends EventEmitter {
           (syncer) => syncer.id === state.analyzingEngineSyncerId,
         )
       },
+      get analyzingEnginePlays() {
+        return (
+          !!state.engineGameOngoing &&
+          [state.blackEngineSyncerId, state.whiteEngineSyncerId].includes(
+            state.analyzingEngineSyncerId,
+          )
+        )
+      },
       get winrateData() {
         return [
           ...this.gameTree.listCurrentNodes(
@@ -1590,11 +1598,7 @@ class Sabaki extends EventEmitter {
     if (
       syncer != null &&
       navigated &&
-      (this.state.engineGameOngoing == null ||
-        ![
-          this.state.blackEngineSyncerId,
-          this.state.whiteEngineSyncerId,
-        ].includes(this.state.analyzingEngineSyncerId))
+      !this.inferredState.analyzingEnginePlays
     ) {
       clearTimeout(this.continuousAnalysisId)
 
@@ -2082,14 +2086,14 @@ class Sabaki extends EventEmitter {
     )
   }
 
-  async syncEngine(syncerId, treePosition) {
+  async syncEngine(syncerId, treePosition, options) {
     let syncer = this.state.attachedEngineSyncers.find(
       (syncer) => syncer.id === syncerId,
     )
 
     if (syncer != null) {
       try {
-        await syncer.sync(this.inferredState.gameTree, treePosition)
+        await syncer.sync(this.inferredState.gameTree, treePosition, options)
         return true
       } catch (err) {
         await dialog.showMessageBox(err.message, 'error')
@@ -2108,42 +2112,47 @@ class Sabaki extends EventEmitter {
     )
     if (syncer == null) return
 
-    let synced = await this.syncEngine(syncerId, treePosition)
-    if (!synced) return
-
     let {gameTree: tree, board} = this.inferredState
-    let coord
-    try {
-      let commandName =
-        setting
-          .get('engines.gemove_analyze_commands')
-          .find((x) => syncer.commands.includes(x)) || 'genmove'
+    let failed = false
 
-      if (commandName === 'genmove') {
-        let response = await syncer.queueCommand({
-          name: commandName,
-          args: [color],
-        })
+    let coord = await new Promise(async (resolve) => {
+      let next = async () => {
+        let commandName =
+          setting
+            .get('engines.gemove_analyze_commands')
+            .find((x) => syncer.commands.includes(x)) || 'genmove'
 
-        if (response == null || response.error) throw new Error()
+        try {
+          if (commandName === 'genmove') {
+            let response = await syncer.sendCommand({
+              name: commandName,
+              args: [color],
+            })
 
-        coord = response.content
-      } else {
-        let interval = setting.get('board.analysis_interval').toString()
+            if (response == null || response.error) throw new Error()
 
-        coord = await new Promise(async (resolve) => {
-          await syncer.queueCommand(
-            {name: commandName, args: [color, interval]},
-            ({line}) => {
-              if (!line.startsWith('play ')) return
-              resolve(line.slice('play '.length))
-            },
-          )
+            resolve(response.content)
+          } else {
+            let interval = setting.get('board.analysis_interval').toString()
 
-          resolve()
-        })
+            await syncer.sendCommand(
+              {name: commandName, args: [color, interval]},
+              ({line}) => {
+                if (!line.startsWith('play ')) return
+                resolve(line.slice('play '.length))
+              },
+            )
+          }
+        } catch (err) {
+          failed = commandName === 'genmove'
+        }
       }
-    } catch (err) {
+
+      await this.syncEngine(syncerId, treePosition, {next})
+      resolve()
+    })
+
+    if (failed) {
       await dialog.showMessageBox(
         t((p) => `${p.engine} has failed to generate a move.`, {
           engine: syncer.engine.name,
@@ -2208,7 +2217,8 @@ class Sabaki extends EventEmitter {
       !positionMoved ? newTreePosition : currentTreePosition,
     )
 
-    syncer.treePosition = newTreePosition
+    // An engine that resigned is still on the old position.
+    if (!resign) syncer.treePosition = newTreePosition
 
     return {
       tree: newTree,
@@ -2308,25 +2318,36 @@ class Sabaki extends EventEmitter {
     if (syncer == null || syncer.suspended) return
 
     let requestId = (this.analysisRequestId = uuid())
-    let synced = await this.syncEngine(syncer.id, treePosition)
+    let started = false
 
-    // Superseded by a newer request, or analysis was turned off.
-    if (!synced || requestId !== this.analysisRequestId) return
+    // By now, there may be a newer request, or analysis may be turned off.
+    let isWanted = () =>
+      requestId === this.analysisRequestId &&
+      treePosition === this.state.treePosition &&
+      !this.inferredState.analyzingEnginePlays
 
-    let commandName = setting
-      .get('engines.analyze_commands')
-      .find((x) => syncer.commands.includes(x))
-    if (commandName == null) return
+    // An analysis only ends when it is interrupted, so everything else goes
+    // first.
+    let when = () => isWanted() && !syncer.hasWaitingTasks
 
-    let interval = setting.get('board.analysis_interval').toString()
+    let next = async () => {
+      if (!when()) return
+      started = true
 
-    try {
-      syncer.queueCommand({
-        name: commandName,
-        args: [color, interval],
-        treePosition,
-      })
-    } catch (err) {}
+      let commandName = setting
+        .get('engines.analyze_commands')
+        .find((x) => syncer.commands.includes(x))
+      if (commandName == null) return
+
+      let interval = setting.get('board.analysis_interval').toString()
+
+      try {
+        await syncer.sendCommand({name: commandName, args: [color, interval]})
+      } catch (err) {}
+    }
+
+    let synced = await this.syncEngine(syncer.id, treePosition, {when, next})
+    if (synced && !started && isWanted()) this.analyzeMove(treePosition)
   }
 
   async startAnalysis(syncerId) {
@@ -2354,16 +2375,13 @@ class Sabaki extends EventEmitter {
     this.lastAnalyzingEngineSyncerId = syncerId
     this.setState({analyzingEngineSyncerId: syncerId})
 
-    if (
-      !this.state.engineGameOngoing ||
-      (this.state.blackEngineSyncerId !== syncerId &&
-        this.state.whiteEngineSyncerId !== syncerId)
-    ) {
+    if (!this.inferredState.analyzingEnginePlays) {
       this.analyzeMove(this.state.treePosition)
     }
   }
 
   stopAnalysis() {
+    clearTimeout(this.continuousAnalysisId)
     this.analysisRequestId = null
 
     let syncer = this.inferredState.analyzingEngineSyncer

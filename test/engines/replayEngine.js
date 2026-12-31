@@ -21,7 +21,7 @@
 //
 // Usage (args, parsed loosely):
 //   node replayEngine.js --transcript <path> [--analyze-command kata-analyze]
-//     [--delay <ms>]
+//     [--genmove-analyze-command <name>] [--generated-move pass] [--delay <ms>]
 
 const {createInterface} = require('readline')
 const {readFileSync} = require('fs')
@@ -34,6 +34,8 @@ const opt = (name, fallback) => {
 
 const transcriptPath = opt('--transcript')
 const analyzeCommand = opt('--analyze-command', 'kata-analyze')
+const genmoveAnalyzeCommand = opt('--genmove-analyze-command')
+const generatedMove = opt('--generated-move', 'pass')
 const delay = +opt('--delay', '0')
 
 // Fail fast and loud on a missing/unreadable/empty transcript. Otherwise the
@@ -78,7 +80,9 @@ const baseCommands = [
   'genmove',
   'stop',
 ]
-const supported = [...new Set([...baseCommands, analyzeCommand])]
+const supported = [
+  ...new Set([...baseCommands, analyzeCommand, genmoveAnalyzeCommand]),
+].filter((x) => x != null)
 
 const write = (s) => process.stdout.write(s)
 const out = (s) => (delay > 0 ? setTimeout(write, delay, s) : write(s))
@@ -136,6 +140,14 @@ createInterface({input: process.stdin}).on('line', (raw) => {
     return
   }
 
+  if (name === genmoveAnalyzeCommand) {
+    // Leave the response open, like an engine that goes on thinking after its
+    // move.
+    streaming = true
+    out(`=\n${infoLines[0]}\nplay ${generatedMove}\n`)
+    return
+  }
+
   if (name === 'stop') {
     // Analysis (if any) was already closed above; just acknowledge.
     ok()
@@ -154,7 +166,7 @@ createInterface({input: process.stdin}).on('line', (raw) => {
     case 'known_command':
       return ok(supported.includes(rest[0]) ? 'true' : 'false')
     case 'genmove':
-      return ok('pass')
+      return ok(generatedMove)
     case 'quit':
       ok()
       return setTimeout(() => process.exit(0), delay)

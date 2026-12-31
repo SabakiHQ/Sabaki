@@ -3,6 +3,7 @@ const path = require('path')
 const {test} = require('./fixtures/electron-app')
 const {
   loadSgfAndWait,
+  loadSgfStringAndWait,
   attachAndWaitForEngines,
   detachAndWait,
 } = require('./helpers')
@@ -160,6 +161,36 @@ test.describe('Engine Analysis Integration', () => {
     }
   })
 
+  test('an engine that resigns stays on its position', async ({page}) => {
+    const [syncerId] = await attachAndWaitForEngines(page, [
+      {
+        name: 'ResigningEngine',
+        path: process.execPath,
+        args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --genmove-analyze-command kata-genmove_analyze --generated-move resign`,
+      },
+    ])
+
+    try {
+      const {before, after, engine} = await page.evaluate(async (id) => {
+        const s = window.__sabaki
+        const before = s.state.treePosition
+        await s.generateMove(id, before)
+
+        const syncer = s.state.attachedEngineSyncers.find((x) => x.id === id)
+        return {
+          before,
+          after: s.state.treePosition,
+          engine: syncer.treePosition,
+        }
+      }, syncerId)
+
+      expect(after).not.toBe(before)
+      expect(engine).toBe(before)
+    } finally {
+      await detachAndWait(page, [syncerId])
+    }
+  })
+
   // #1154: every command to a slow engine waits for the ones before it, so
   // Sabaki asks for the next analysis while earlier requests are still queued.
   // Input stops a running analysis, so the engine only ever runs the last
@@ -176,7 +207,7 @@ test.describe('Engine Analysis Integration', () => {
         {
           name: 'SlowEngine',
           path: process.execPath,
-          args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --delay ${DELAY}`,
+          args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --genmove-analyze-command kata-genmove_analyze --delay ${DELAY}`,
         },
       ])
 
@@ -316,7 +347,7 @@ test.describe('Engine Analysis Integration', () => {
 
     test('analyzes a move that the same engine generated', async ({page}) => {
       await playAgainstEngine(page)
-      await waitForCommand(page, 'genmove')
+      await waitForCommand(page, 'kata-genmove_analyze')
       await page.waitForFunction(() => {
         const {gameTrees, gameIndex, treePosition} = window.__sabaki.state
         return gameTrees[gameIndex].get(treePosition).data.W != null
@@ -328,8 +359,239 @@ test.describe('Engine Analysis Integration', () => {
       page,
     }) => {
       await playAgainstEngine(page)
-      await waitForCommand(page, 'genmove')
+      await waitForCommand(page, 'kata-genmove_analyze')
       await page.evaluate(() => window.__sabaki.goStep(-1))
+      await expectAnalysis(page, 'B')
+    })
+
+    test('follows a step back before the same engine generates its move', async ({
+      page,
+    }) => {
+      await playAgainstEngine(page)
+      await waitForCommand(page, 'play')
+      await page.evaluate(() => window.__sabaki.goStep(-1))
+      await expectAnalysis(page, 'B')
+
+      // The move was still generated for the position it was requested for.
+      const sent = await page.evaluate(() =>
+        window.__sent.filter((x) => x !== 'protocol_version'),
+      )
+      const index = sent.findIndex((x) => x.startsWith('kata-genmove_analyze'))
+      expect(sent[index - 1]).toBe('play B D16')
+    })
+
+    test('shows a generated move while the engine goes on thinking', async ({
+      page,
+    }) => {
+      await toggleAnalysis(page)
+      await playAgainstEngine(page)
+      await page.waitForFunction(() => {
+        const {gameTrees, gameIndex, treePosition} = window.__sabaki.state
+        return gameTrees[gameIndex].get(treePosition).data.W != null
+      })
+
+      // Nothing had to interrupt it.
+      expect(await page.evaluate(() => window.__sent.at(-1))).toMatch(
+        /^kata-genmove_analyze/,
+      )
+
+      await typeCommand(page, 'name')
+      await page.waitForTimeout(3 * DELAY)
+
+      const position = await page.evaluate(() => {
+        const {attachedEngineSyncers, treePosition} = window.__sabaki.state
+        return {engine: attachedEngineSyncers[0].treePosition, treePosition}
+      })
+      expect(position.engine).toBe(position.treePosition)
+    })
+
+    test('stays out of a game that the same engine plays', async ({page}) => {
+      await toggleAnalysis(page)
+      await toggleAnalysis(page)
+      await page.evaluate((id) => {
+        const s = window.__sabaki
+
+        window.__sent = []
+        s.setState({blackEngineSyncerId: id, whiteEngineSyncerId: id})
+        s.startEngineGame(s.state.treePosition)
+      }, syncerId)
+
+      // It ends after two passes.
+      await page.waitForFunction(
+        () => window.__sabaki.state.engineGameOngoing == null,
+      )
+      await page.waitForTimeout(4 * DELAY)
+
+      const sent = await page.evaluate(() =>
+        window.__sent.filter((x) => x !== 'protocol_version'),
+      )
+      expect(sent).toEqual([
+        'clear_board',
+        'kata-genmove_analyze B 50',
+        'kata-genmove_analyze W 50',
+      ])
+    })
+
+    // Boards are cached for each node, so syncing an outdated tree could bring
+    // back an old one.
+    test('keeps a stone that was added while a sync was waiting', async ({
+      page,
+    }) => {
+      const hasStone = await page.evaluate(async (id) => {
+        const s = window.__sabaki
+        const synced = s.syncEngine(id, s.state.treePosition)
+
+        s.setMode('edit')
+        s.useTool('stone_1', [4, 4])
+        s.setMode('play')
+        s.makeMove([3, 3])
+        await synced
+
+        s.makeMove([15, 3])
+        return s.inferredState.board.get([4, 4]) === 1
+      }, syncerId)
+
+      expect(hasStone).toBe(true)
+    })
+
+    test('does not start an analysis that was turned off during a generated move', async ({
+      page,
+    }) => {
+      await playAgainstEngine(page)
+      await waitForCommand(page, 'kata-genmove_analyze')
+      await toggleAnalysis(page)
+      await page.waitForTimeout(6 * DELAY)
+
+      expect(await getAnalysis(page)).toEqual({running: null, shown: null})
+    })
+
+    const typeCommand = (page, name, ...args) =>
+      page.evaluate(
+        ([id, command]) => {
+          window.__sabaki.state.attachedEngineSyncers
+            .find((x) => x.id === id)
+            .queueCommand(command)
+        },
+        [syncerId, {name, args}],
+      )
+
+    const getEngineMoves = (page) =>
+      page.evaluate(() =>
+        window.__sent.reduce((moves, command) => {
+          if (command === 'clear_board') return []
+          if (command === 'undo') return moves.slice(0, -1)
+          if (command.startsWith('play ')) return [...moves, command]
+          return moves
+        }, []),
+      )
+
+    test('undoes a move typed in the console before it analyzes', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await waitForCommand(page, 'play')
+      await typeCommand(page, 'play', 'W', 'Q16')
+      await expectAnalysis(page, 'W')
+
+      expect(await getEngineMoves(page)).toEqual(['play B D16'])
+    })
+
+    test('keeps a move typed in the console once it is turned off', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await waitForCommand(page, 'play')
+      await typeCommand(page, 'play', 'W', 'Q16')
+      await page.waitForFunction(() => window.__sent.includes('play W Q16'))
+      await toggleAnalysis(page)
+      await page.waitForTimeout(6 * DELAY)
+
+      expect(await getAnalysis(page)).toEqual({running: null, shown: null})
+      expect(await getEngineMoves(page)).toEqual(['play B D16', 'play W Q16'])
+    })
+
+    test('does not show an analysis of another board typed in the console', async ({
+      page,
+    }) => {
+      await typeCommand(page, 'play', 'B', 'D16')
+      await typeCommand(page, 'kata-analyze', 'B', '50')
+      await page.waitForTimeout(6 * DELAY)
+
+      expect(await getAnalysis(page)).toEqual({running: 'B', shown: null})
+    })
+
+    test('interrupts an analysis typed in the console for the next move', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await waitForCommand(page, 'play')
+      await typeCommand(page, 'kata-analyze', 'W', '50')
+      await playMoves(page, [[15, 3]])
+      await expectAnalysis(page, 'B')
+    })
+
+    test('stops a stream that Sabaki does not know with the next command', async ({
+      page,
+    }) => {
+      await toggleAnalysis(page)
+      await page.evaluate(() => {
+        window.sabaki.setting.set('engines.analyze_commands', ['lz-analyze'])
+        window.__sent = []
+      })
+
+      await typeCommand(page, 'name')
+      await typeCommand(page, 'kata-analyze', 'B', '50')
+      await typeCommand(page, 'stop')
+      await waitForCommand(page, 'stop')
+    })
+
+    test('does not start again when it is detached while commands wait', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await typeCommand(page, 'name')
+
+      await page.evaluate((id) => {
+        const {controller} = window.__sabaki.state.attachedEngineSyncers.find(
+          (x) => x.id === id,
+        )
+
+        window.__startedAgain = false
+        controller.on('started', () => {
+          window.__startedAgain = true
+        })
+
+        // Otherwise the end of its output may cancel the command before the
+        // engine has exited.
+        controller.process.stdout.pause()
+      }, syncerId)
+
+      await detachAndWait(page, [syncerId])
+      await page.waitForTimeout(2 * DELAY)
+
+      expect(await page.evaluate(() => window.__startedAgain)).toBe(false)
+    })
+
+    test('analyzes a removed stone after the board was reset in the console', async ({
+      page,
+    }) => {
+      await toggleAnalysis(page)
+      await loadSgfStringAndWait(page, '(;SZ[19];B[dd];AE[dd])')
+      await page.evaluate(() => window.__sabaki.goToEnd())
+      await typeCommand(page, 'boardsize', '19')
+      await toggleAnalysis(page)
+      await expectAnalysis(page, 'B')
+    })
+
+    test('stays on the position it was turned on for', async ({page}) => {
+      await page.evaluate(() =>
+        window.sabaki.setting.set('game.navigation_analysis_delay', 500),
+      )
+
+      await playMoves(page, [[3, 3]])
+      await toggleAnalysis(page)
+      await page.evaluate(() => window.__sabaki.goStep(-1))
+      await toggleAnalysis(page)
       await expectAnalysis(page, 'B')
     })
   })

@@ -34,6 +34,8 @@ export default class EngineSyncer extends EventEmitter {
     this._error = null
     this._stopRequested = false
     this._stderr = []
+    this._lastTask = Promise.resolve()
+    this._waitingTasks = 0
 
     this.id = uuid()
     this.engine = engine
@@ -118,7 +120,6 @@ export default class EngineSyncer extends EventEmitter {
         ) {
           // Handle analysis commands
 
-          let {treePosition} = command
           let sign = command.args[0].toUpperCase() === 'W' ? -1 : 1
           let boardsize = this.stateTracker.state.boardsize || [19, 19]
           let board = newBoard(...boardsize)
@@ -132,11 +133,6 @@ export default class EngineSyncer extends EventEmitter {
             // Parse analysis info
 
             if (line.startsWith('info ')) {
-              // The engine's board changed between queueing and sending this.
-              if (treePosition != null && treePosition !== this.treePosition) {
-                return
-              }
-
               let variations = parseAnalysis(line, board, winrateFormat)
               if (variations.length === 0) return
 
@@ -146,44 +142,38 @@ export default class EngineSyncer extends EventEmitter {
                 ...summarizeAnalysis(variations),
               }
             } else if (line.startsWith('play ')) {
-              sign = -sign
-
               this.analysis = null
+
+              // Resigning leaves the board as it is.
+              if (line.trim().toLowerCase() === 'play resign') return
+
+              sign = -sign
               this.treePosition = null
             }
           })
-        } else if (
-          command.name !== 'protocol_version' &&
-          this.treePosition != null
-        ) {
+        }
+
+        // sendAbort() doesn't wait for the command before it, so a change that
+        // it sees isn't its own.
+        if (command.name !== 'protocol_version') {
           // Invalidate treePosition
 
-          let prevHistory = JSON.parse(
-            JSON.stringify(this.stateTracker.state.history),
-          )
+          let {treePosition} = this
+          let {history} = this.state
+          let prevLength = history?.length
 
-          await getResponse()
+          await getResponse().catch(() => {})
 
-          if (!equals(prevHistory, this.stateTracker.state.history)) {
+          if (
+            this.treePosition === treePosition &&
+            (this.state.history !== history || history?.length !== prevLength)
+          ) {
             this.treePosition = null
             this.analysis = null
           }
         }
       },
     )
-
-    // sendAbort() only stops an analysis that is already running, so one that
-    // starts with other commands queued behind it has missed its interrupt.
-    this.controller.on('command-sent', async ({command}) => {
-      if (
-        setting.get('engines.analyze_commands').includes(command.name) &&
-        this.stateTracker._queue.length > 0
-      ) {
-        // Later listeners should see this command before the interrupt.
-        await null
-        this.sendAbort()
-      }
-    })
 
     // Sync properties
 
@@ -292,15 +282,61 @@ export default class EngineSyncer extends EventEmitter {
     }
   }
 
-  async queueCommand(...args) {
-    this.sendAbort()
-    return await this.stateTracker.queueCommand(...args)
+  get hasWaitingTasks() {
+    return this._waitingTasks > 0
   }
 
-  async sync(tree, id) {
+  // Tasks take turns, so that nothing can change the engine's board between
+  // syncing it and sending the command that relies on it.
+  async _queueTask(task) {
     this.sendAbort()
+    this._waitingTasks++
+
+    let engineProcess = this.controller.process
+    let result = this._lastTask.then(() => {
+      this._waitingTasks--
+
+      // An engine that has stopped meanwhile would be started again.
+      if (engineProcess != null && engineProcess !== this.controller.process) {
+        return
+      }
+
+      return task()
+    })
+
+    this._lastTask = result.catch(() => {})
+    return await result
+  }
+
+  // Doesn't wait for its turn, so this is only for use inside a task.
+  async sendCommand(command, subscriber) {
+    let response = this.controller.sendCommand(command, subscriber)
+
+    // The interrupt for the tasks behind this one came too early to stop it.
+    if (this.hasWaitingTasks) this.sendAbort()
+
+    return await response
+  }
+
+  async queueCommand(command, subscriber) {
+    return await this._queueTask(() => this.sendCommand(command, subscriber))
+  }
+
+  // Does nothing if `when` says so once it is this task's turn. `next` belongs
+  // to the same task, so it can rely on the position.
+  async sync(tree, id, {when = () => true, next = () => {}} = {}) {
+    // This also caches the board, so it can't wait until the tree is outdated.
     let board = getBoard(tree, id)
 
+    await this._queueTask(async () => {
+      if (!when()) return
+
+      await this._sync(tree, id, board)
+      await next()
+    })
+  }
+
+  async _sync(tree, id, board) {
     if (!board.isValid()) {
       throw new Error(t('GTP engines don’t support invalid board positions.'))
     } else if (Math.max(board.width, board.height) > alpha.length) {
@@ -320,7 +356,6 @@ export default class EngineSyncer extends EventEmitter {
 
     // Replay
 
-    let nodeBoard = getBoard(tree, id)
     let engineBoard = newBoard(board.width, board.height)
     let history = []
     let boardSynced = true
@@ -381,17 +416,17 @@ export default class EngineSyncer extends EventEmitter {
       }
     }
 
-    if (!equals(engineBoard.signMap, nodeBoard.signMap)) {
+    if (!equals(engineBoard.signMap, board.signMap)) {
       boardSynced = false
     }
 
     // Incremental rearrangement
 
     if (!boardSynced) {
-      history = [...this.state.history]
+      history = [...(this.state.history ?? [])]
       engineBoard = newBoard(board.width, board.height)
 
-      for (let command of this.state.history) {
+      for (let command of history) {
         if (command.name === 'play') {
           let [color, coord] = command.args
           let sign = color.toUpperCase() === 'B' ? 1 : -1
