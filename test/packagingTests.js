@@ -4,7 +4,7 @@ import {builtinModules, createRequire} from 'module'
 import {fileURLToPath} from 'url'
 import {basename, dirname, join, relative, sep} from 'path'
 import {Minimatch} from 'minimatch'
-import {checksumFile, checksums} from '../ci/compileMacIcon.js'
+import {checksumFile, checksums, iconSizes} from '../ci/compileMacIcon.js'
 
 // The packaged app is not the repo: electron-builder copies only what
 // package.json's build.files allows into app.asar. The main process
@@ -349,7 +349,19 @@ describe('macOS app icon', () => {
     assert.equal(
       readFileSync(checksumFile, 'utf8').replace(/\r\n/g, '\n'),
       checksums(),
-      'build/AppIcon.icon or build/Assets.car changed on its own. Run `npm run icon:macos` on a Mac with Xcode 26 or newer and commit the result.',
+      'build/AppIcon.icon, build/icon.icns or build/Assets.car changed on its own. Run `npm run icon:macos` on a Mac with Xcode 26 or newer and commit the result.',
+    )
+  })
+
+  // macOS 15 and older show the bitmaps in Assets.car. The ones actool renders
+  // from the .icon are named like AppIcon16x16_NSAppearanceNameSystem_<id>.png.
+  it('holds only bitmaps from icon.icns for older macOS versions', () => {
+    let car = readFileSync(join(build, 'Assets.car'), 'latin1')
+    let bitmaps = new Set(car.match(/[\w@-]+\.png/g))
+
+    assert.deepEqual(
+      [...bitmaps].sort(),
+      iconSizes.map(({filename}) => filename).sort(),
     )
   })
 
