@@ -141,25 +141,22 @@ async function checkForUpdates({showFailDialogs = false} = {}) {
     let info = await updater.check(`SabakiHQ/${app.name}`)
 
     if (info.hasUpdates) {
-      dialog.showMessageBox(
-        {
-          type: 'info',
-          buttons: [t('Download Update'), t('View Changelog'), t('Not Now')],
-          title: app.name,
-          message: t((p) => `${p.appName} v${p.version} is available now.`, {
-            appName: app.name,
-            version: info.latestVersion,
-          }),
-          noLink: true,
-          cancelId: 2,
-        },
-        (response) => {
-          if (response === 2) return
+      let {response} = await dialog.showMessageBox({
+        type: 'info',
+        buttons: [t('Download Update'), t('View Changelog'), t('Not Now')],
+        title: app.name,
+        message: t((p) => `${p.appName} v${p.version} is available now.`, {
+          appName: app.name,
+          version: info.latestVersion,
+        }),
+        noLink: true,
+        cancelId: 2,
+      })
 
-          shell.openExternal(
-            response === 0 ? info.downloadUrl || info.url : info.url,
-          )
-        },
+      if (response === 2) return
+
+      shell.openExternal(
+        response === 0 ? info.downloadUrl || info.url : info.url,
       )
     } else if (showFailDialogs) {
       dialog.showMessageBox(
@@ -438,5 +435,7 @@ async function main() {
   ipcMain.on('build-menu', (evt, ...args) => buildMenu(...args))
   ipcMain.on('check-for-updates', (evt, ...args) => checkForUpdates(...args))
 }
+
+exports.checkForUpdates = checkForUpdates
 
 main()
