@@ -14,12 +14,13 @@ test.describe('Smoke Tests', () => {
     expect(title).toContain('Sabaki')
   })
 
-  test('window stays hidden on macOS without --headed', async ({
+  test('window stays hidden without --headed', async ({
     electronApp,
     page,
     headless,
   }) => {
-    test.skip(process.platform !== 'darwin' || !headless)
+    // On Linux, windows are shown on a headless display instead.
+    test.skip(!headless || process.platform === 'linux')
 
     const browserWindow = await electronApp.browserWindow(page)
     const visible = await browserWindow.evaluate((win) => win.isVisible())

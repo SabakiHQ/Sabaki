@@ -61,9 +61,7 @@ jobs:
       - name: Install Electron system dependencies
         run: npx playwright install-deps chromium
       - name: Run E2E tests
-        run: |
-          xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" -- \
-            npx playwright test
+        run: npx playwright test
         env:
           CI: true
           SABAKI_E2E: '1'

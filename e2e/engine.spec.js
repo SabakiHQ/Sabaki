@@ -13,12 +13,14 @@ const {
 
 test.describe('GTP Engine Integration Tests', () => {
   test('attach and start engine', async ({page}) => {
-    const syncerInfo = await page.evaluate((ePath) => {
-      const syncers = window.__sabaki.attachEngines([
-        {name: 'ResignEngine', path: process.execPath, args: ePath},
-      ])
-      return syncers.map((s) => ({id: s.id, name: s.engine.name}))
-    }, enginePath)
+    // In the page, process.execPath would be Electron instead of Node.
+    const syncerInfo = await page.evaluate(
+      (engine) => {
+        const syncers = window.__sabaki.attachEngines([engine])
+        return syncers.map((s) => ({id: s.id, name: s.engine.name}))
+      },
+      {name: 'ResignEngine', path: process.execPath, args: enginePath},
+    )
 
     expect(syncerInfo).toHaveLength(1)
     expect(syncerInfo[0].name).toBe('ResignEngine')
