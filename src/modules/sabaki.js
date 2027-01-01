@@ -2318,7 +2318,7 @@ class Sabaki extends EventEmitter {
     if (syncer == null || syncer.suspended) return
 
     let requestId = (this.analysisRequestId = uuid())
-    let started = false
+    let postponed = false
 
     // By now, there may be a newer request, or analysis may be turned off.
     let isWanted = () =>
@@ -2328,11 +2328,13 @@ class Sabaki extends EventEmitter {
 
     // An analysis only ends when it is interrupted, so everything else goes
     // first.
-    let when = () => isWanted() && !syncer.hasWaitingTasks
+    let when = () => {
+      postponed = isWanted() && syncer.hasWaitingTasks
+      return isWanted() && !postponed
+    }
 
     let next = async () => {
       if (!when()) return
-      started = true
 
       let commandName = setting
         .get('engines.analyze_commands')
@@ -2346,8 +2348,8 @@ class Sabaki extends EventEmitter {
       } catch (err) {}
     }
 
-    let synced = await this.syncEngine(syncer.id, treePosition, {when, next})
-    if (synced && !started && isWanted()) this.analyzeMove(treePosition)
+    await this.syncEngine(syncer.id, treePosition, {when, next})
+    if (postponed && isWanted()) this.analyzeMove(treePosition)
   }
 
   async startAnalysis(syncerId) {

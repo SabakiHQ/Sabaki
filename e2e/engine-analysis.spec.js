@@ -196,6 +196,31 @@ test.describe('Engine Analysis Integration', () => {
     }
   })
 
+  test('a stopped engine does not start again while it is detached', async ({
+    page,
+  }) => {
+    const [syncerId] = await attachAndWaitForEngines(page, [
+      {
+        name: 'StoppedEngine',
+        path: process.execPath,
+        args: `"${REPLAY_ENGINE}" --transcript "${EMPTY_TRANSCRIPT}"`,
+      },
+    ])
+
+    const running = await page.evaluate(async (id) => {
+      const s = window.__sabaki
+      const syncer = s.state.attachedEngineSyncers.find((x) => x.id === id)
+      await syncer.stop()
+      await Promise.all([
+        s.detachEngines([id]),
+        syncer.queueCommand({name: 'name'}).catch(() => {}),
+      ])
+      return syncer.controller.process != null
+    }, syncerId)
+
+    expect(running).toBe(false)
+  })
+
   // #1154: every command to a slow engine waits for the ones before it, so
   // Sabaki asks for the next analysis while earlier requests are still queued.
   // Input stops a running analysis, so the engine only ever runs the last
@@ -232,7 +257,7 @@ test.describe('Engine Analysis Integration', () => {
 
           if (
             analysis != null &&
-            treePosition != null &&
+            s.inferredState.gameTree.get(treePosition) != null &&
             analysis.sign !== s.getPlayer(treePosition)
           ) {
             window.__wrongSide.push(treePosition)
@@ -550,31 +575,78 @@ test.describe('Engine Analysis Integration', () => {
       await waitForCommand(page, 'stop')
     })
 
-    test('does not start again when it is detached while commands wait', async ({
-      page,
-    }) => {
-      await playMoves(page, [[3, 3]])
-      await typeCommand(page, 'name')
+    async function expectQuietDetach(page, electronApp, {hangs = true} = {}) {
+      await electronApp.evaluate(({dialog}) => {
+        globalThis.__messages = []
+        dialog.showMessageBox = async (...args) => {
+          globalThis.__messages.push(args.at(-1).message)
+          return {response: 0}
+        }
+      })
+      await page.evaluate(
+        ([id, hangs]) => {
+          const {controller} = window.__sabaki.state.attachedEngineSyncers.find(
+            (x) => x.id === id,
+          )
 
-      await page.evaluate((id) => {
-        const {controller} = window.__sabaki.state.attachedEngineSyncers.find(
-          (x) => x.id === id,
-        )
+          window.__startedAgain = false
+          controller.on('started', () => {
+            window.__startedAgain = true
+          })
 
-        window.__startedAgain = false
-        controller.on('started', () => {
-          window.__startedAgain = true
-        })
-
-        // Otherwise the end of its output may cancel the command before the
-        // engine has exited.
-        controller.process.stdout.pause()
-      }, syncerId)
+          // The engine is killed while Sabaki still waits for its answers.
+          if (hangs) controller.process.stdout.pause()
+        },
+        [syncerId, hangs],
+      )
 
       await detachAndWait(page, [syncerId])
       await page.waitForTimeout(2 * DELAY)
 
       expect(await page.evaluate(() => window.__startedAgain)).toBe(false)
+      expect(await electronApp.evaluate(() => globalThis.__messages)).toEqual(
+        [],
+      )
+    }
+
+    test('does not start again when it is detached while commands wait', async ({
+      page,
+      electronApp,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await typeCommand(page, 'name')
+      await expectQuietDetach(page, electronApp)
+    })
+
+    test('does not start again when it is detached during a sync', async ({
+      page,
+      electronApp,
+    }) => {
+      await playMoves(page, [
+        [3, 3],
+        [15, 3],
+        [3, 15],
+      ])
+      await expectAnalysis(page, 'W')
+      await page.evaluate(() => window.__sabaki.goStep(-1))
+      await waitForCommand(page, 'undo')
+      await expectQuietDetach(page, electronApp)
+    })
+
+    test('gets no more commands when it is detached before the next sync', async ({
+      page,
+      electronApp,
+    }) => {
+      await playMoves(page, [
+        [3, 3],
+        [15, 3],
+      ])
+      await expectAnalysis(page, 'B')
+      await page.evaluate(() => window.__sabaki.goStep(-1))
+      await page.waitForTimeout(60)
+      await page.evaluate(() => (window.__sent = []))
+      await expectQuietDetach(page, electronApp, {hangs: false})
+      expect(await page.evaluate(() => window.__sent)).toEqual(['quit'])
     })
 
     test('analyzes a removed stone after the board was reset in the console', async ({

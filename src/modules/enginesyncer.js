@@ -33,6 +33,8 @@ export default class EngineSyncer extends EventEmitter {
     this._analysis = null
     this._error = null
     this._stopRequested = false
+    this._stopped = false
+    this._stopCount = 0
     this._stderr = []
     this._lastTask = Promise.resolve()
     this._waitingTasks = 0
@@ -61,6 +63,14 @@ export default class EngineSyncer extends EventEmitter {
     this.controller = new Controller(executePath, executeArgs, {
       cwd: dirname(absolutePath),
     })
+
+    // If the engine stops during a sync, the state tracker starts over, which
+    // would also start the engine again.
+    let startController = this.controller.start.bind(this.controller)
+    this.controller.start = () => {
+      if (this._stopped) throw new Error('The engine has stopped')
+      startController()
+    }
 
     this.stateTracker = new ControllerStateTracker(this.controller)
 
@@ -101,14 +111,14 @@ export default class EngineSyncer extends EventEmitter {
     })
 
     this.controller.on('stopped', ({code, signal, error}) => {
+      this._stopped = true
+      this._stopCount++
       this.treePosition = null
       this.analysis = null
 
       if (!this._stopRequested) {
         this.error = this._describeFailure({code, signal, error})
       }
-
-      this._stopRequested = false
     })
 
     this.controller.on(
@@ -263,11 +273,14 @@ export default class EngineSyncer extends EventEmitter {
   }
 
   start() {
+    this._stopped = false
+    this._stopRequested = false
     this.controller.start()
   }
 
   async stop() {
     this._stopRequested = true
+    this._stopCount++
     await this.controller.stop(quitTimeout)
   }
 
@@ -292,16 +305,22 @@ export default class EngineSyncer extends EventEmitter {
     this.sendAbort()
     this._waitingTasks++
 
-    let engineProcess = this.controller.process
-    let result = this._lastTask.then(() => {
+    let stopCount = this._stopCount
+    let result = this._lastTask.then(async () => {
       this._waitingTasks--
 
       // An engine that has stopped meanwhile would be started again.
-      if (engineProcess != null && engineProcess !== this.controller.process) {
-        return
-      }
+      if (stopCount !== this._stopCount) return
 
-      return task()
+      this._stopped = false
+      if (this.controller.process == null) this._stopRequested = false
+
+      try {
+        return await task()
+      } catch (err) {
+        // Stopping the engine on purpose cancels the task.
+        if (!this._stopRequested) throw err
+      }
     })
 
     this._lastTask = result.catch(() => {})
