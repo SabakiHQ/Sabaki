@@ -442,7 +442,9 @@ export default class EngineSyncer extends EventEmitter {
     // Incremental rearrangement
 
     if (!boardSynced) {
-      history = [...(this.state.history ?? [])]
+      history = equals(this.state.boardsize, boardsize)
+        ? [...(this.state.history ?? [])]
+        : []
       engineBoard = newBoard(board.width, board.height)
 
       for (let command of history) {

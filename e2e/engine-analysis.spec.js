@@ -672,6 +672,27 @@ test.describe('Engine Analysis Integration', () => {
       await expectAnalysis(page, 'B')
     })
 
+    test('does not replay the moves from a bigger board', async ({page}) => {
+      await playMoves(page, [[15, 3]])
+      await expectAnalysis(page, 'W')
+      await toggleAnalysis(page)
+
+      const sent = await page.evaluate(async (id) => {
+        const s = window.__sabaki
+        await s.loadContent('(;SZ[9];B[dd];AE[dd])', 'sgf', {
+          suppressAskForSave: true,
+        })
+        s.goToEnd()
+
+        window.__sent = []
+        await s.syncEngine(id, s.state.treePosition)
+        return window.__sent
+      }, syncerId)
+
+      expect(sent).toContain('boardsize 9')
+      expect(sent.filter((x) => x.startsWith('play '))).toEqual([])
+    })
+
     test('stays on the position it was turned on for', async ({page}) => {
       await page.evaluate(() =>
         window.sabaki.setting.set('game.navigation_analysis_delay', 500),
