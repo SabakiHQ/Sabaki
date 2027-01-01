@@ -44,8 +44,15 @@ const test = base.extend({
       args.push('--no-sandbox')
     }
 
-    // Keep the windows hidden unless Playwright runs with --headed.
-    if (process.platform === 'darwin' && headless) {
+    // Keep the windows off the screen unless Playwright runs with --headed.
+    if (headless && process.platform === 'linux') {
+      // Needs no display server. Its display is 1x1 by default, which would
+      // shrink the windows.
+      args.unshift(
+        '--ozone-platform=headless',
+        '--ozone-override-screen-size=1280,960',
+      )
+    } else if (headless) {
       args.unshift('-r', path.join(__dirname, 'hide-windows.js'))
     }
 

@@ -87,17 +87,12 @@ $ npm run test:e2e:headed       # Build + run with visible windows
 $ npx playwright test --project=renderer   # Run one suite (skip rebuild)
 ```
 
-**Platform notes:**
+The windows stay hidden, so a test run doesn't take the focus from other apps,
+and on Linux it doesn't need a display server. Use `npm run test:e2e:headed`, or
+pass `--headed` to `npx playwright test`, to see them.
 
-- **Linux:** Tests run in a virtual framebuffer (`xvfb-run`) by default. Use
-  `npm run test:e2e:headed` to bypass xvfb and see the actual Electron window
-  for debugging.
-- **macOS:** The Electron windows stay hidden, so a test run doesn't take the
-  focus from other apps. Use `npm run test:e2e:headed`, or pass `--headed` to
-  `npx playwright test`, to see them.
-- **Windows:** There is no virtual framebuffer — the Electron window will
-  briefly flash on screen during test runs. The `:headed` script has no effect
-  here.
+On Windows, `page.screenshot()` hangs while the window is hidden. Use `--headed`
+for a test that needs it.
 
 **Writing new tests:**
 
