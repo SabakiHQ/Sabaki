@@ -196,6 +196,73 @@ test.describe('Engine Analysis Integration', () => {
     }
   })
 
+  test('editing the current node restarts the analysis', async ({page}) => {
+    const [syncerId] = await attachAndWaitForEngines(page, [
+      {
+        name: 'EditedEngine',
+        path: process.execPath,
+        args: `"${REPLAY_ENGINE}" --transcript "${EMPTY_TRANSCRIPT}"`,
+      },
+    ])
+
+    await page.evaluate((id) => {
+      const s = window.__sabaki
+      const syncer = s.state.attachedEngineSyncers.find((x) => x.id === id)
+
+      window.sabaki.setting.set('game.navigation_analysis_delay', 20)
+      window.__sent = []
+      syncer.controller.on('command-sent', ({command}) => {
+        window.__sent.push([command.name, ...command.args].join(' '))
+      })
+      s.startAnalysis(id)
+    }, syncerId)
+
+    const isAnalyzed = () =>
+      page.waitForFunction(() => {
+        const {analysis, analysisTreePosition, treePosition} =
+          window.__sabaki.state
+
+        return (
+          window.__sent.at(-1)?.startsWith('kata-analyze') &&
+          analysis != null &&
+          analysisTreePosition === treePosition
+        )
+      })
+
+    try {
+      for (const [edit, command] of [
+        [(s) => s.setGameInfo({komi: 0.5}), 'komi 0.5'],
+        [(s) => s.setGameInfo({handicap: 2}), 'play B Q16'],
+        [(s) => s.setPlayer(s.state.treePosition, 1), 'kata-analyze B 50'],
+        [(s) => s.setGameInfo({handicap: 0, size: [21, 21]}), 'boardsize 21'],
+      ]) {
+        await isAnalyzed()
+        await page.evaluate(`window.__sent = []; (${edit})(window.__sabaki)`)
+        await isAnalyzed()
+        expect(await page.evaluate(() => window.__sent)).toContain(command)
+      }
+
+      // Nothing else restarts it, not even the same game at another index.
+      await page.evaluate(() => {
+        const s = window.__sabaki
+        const tree = s.inferredState.gameTree
+        window.__sent = []
+        s.setComment(s.state.treePosition, {comment: 'Hi'})
+        s.setGameInfo({blackName: 'Black'})
+        s.setState({
+          gameTrees: [s.getEmptyGameTree(), s.inferredState.gameTree],
+          gameCurrents: [{}, {}],
+        })
+        s.setCurrentTreePosition(s.state.gameTrees[1], tree.root.id)
+      })
+      await page.waitForTimeout(500)
+      expect(await page.evaluate(() => window.__sent)).toEqual([])
+    } finally {
+      await page.evaluate(() => window.__sabaki.stopAnalysis())
+      await detachAndWait(page, [syncerId])
+    }
+  })
+
   test('a stopped engine does not start again while it is detached', async ({
     page,
   }) => {
