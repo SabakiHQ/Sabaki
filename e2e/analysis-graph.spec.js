@@ -66,6 +66,12 @@ const stripText = (page) =>
     return el ? el.textContent : null
   })
 
+const graphTooltip = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('#winrategraph .graph')
+    return el ? el.getAttribute('title') : null
+  })
+
 const dataLinePath = (page) =>
   page.evaluate(() => {
     const p = document.querySelector('#winrategraph svg path[stroke="#eee"]')
@@ -164,6 +170,20 @@ test.describe('Analysis Graph', () => {
     // data[currentIndex] is null for both metrics here, so the re-render must
     // be driven by the analysisType change, not the current value.
     expect(scoreLeadPath).not.toBe(winratePath)
+  })
+
+  test('tooltip uses metric-specific labels for win rate and score lead', async ({
+    page,
+  }) => {
+    await goToStep(page, 4) // pd: winrate 52 (-8), score lead +2 (+2)
+    expect(await graphTooltip(page)).toBe(
+      'Black Winrate: 52% (-8)\nWhite Winrate: 48% (+8)',
+    )
+
+    await setMetric(page, 'scoreLead')
+    expect(await graphTooltip(page)).toBe(
+      'Black Score Lead: +2 (+2)\nWhite Score Lead: -2 (-2)',
+    )
   })
 })
 
