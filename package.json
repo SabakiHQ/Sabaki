@@ -162,7 +162,7 @@
     "tmp": "^0.2.7",
     "tsx": "^4.23.16",
     "webpack": "^5.114.5",
-    "webpack-cli": "^7.3.3"
+    "webpack-cli": "^8.0.0"
   },
   "scripts": {
     "test": "mocha --require tsx",
