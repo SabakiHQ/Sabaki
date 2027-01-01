@@ -435,6 +435,18 @@ test.describe('Engine Analysis Integration', () => {
       expect(position.engine).toBe(position.treePosition)
     })
 
+    test('analyzes for the player that was changed during a sync', async ({
+      page,
+    }) => {
+      await playMoves(page, [[3, 3]])
+      await waitForCommand(page, 'play')
+      await page.evaluate(() => {
+        const s = window.__sabaki
+        s.setPlayer(s.state.treePosition, 1)
+      })
+      await expectAnalysis(page, 'B')
+    })
+
     test('stays out of a game that the same engine plays', async ({page}) => {
       await toggleAnalysis(page)
       await toggleAnalysis(page)

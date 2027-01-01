@@ -2312,8 +2312,6 @@ class Sabaki extends EventEmitter {
   }
 
   async analyzeMove(treePosition) {
-    let sign = this.getPlayer(treePosition)
-    let color = sign > 0 ? 'B' : 'W'
     let syncer = this.inferredState.analyzingEngineSyncer
     if (syncer == null || syncer.suspended) return
 
@@ -2341,6 +2339,7 @@ class Sabaki extends EventEmitter {
         .find((x) => syncer.commands.includes(x))
       if (commandName == null) return
 
+      let color = this.getPlayer(treePosition) > 0 ? 'B' : 'W'
       let interval = setting.get('board.analysis_interval').toString()
 
       try {
