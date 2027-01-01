@@ -270,7 +270,7 @@ export default class EngineSyncer extends EventEmitter {
               )
         : error.code === 'ENOENT'
           ? t('Could not find the engine executable.')
-          : error.code === 'EACCES' || error.code === 'EISDIR'
+          : ['EACCES', 'EISDIR', 'EFTYPE', 'UNKNOWN'].includes(error.code)
             ? t('The engine executable cannot be run.')
             : error.message
 

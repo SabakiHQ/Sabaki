@@ -1,4 +1,5 @@
 const {expect} = require('@playwright/test')
+const fs = require('fs')
 const path = require('path')
 const {test} = require('./fixtures/electron-app')
 const {
@@ -302,6 +303,30 @@ test.describe('GTP Engine Integration Tests', () => {
     await detachAndWait(page, [syncerId])
   })
 
+  // Windows refuses a script and a broken program with different errors.
+  // Elsewhere, both lack the permission to run.
+  test('reports an engine file that cannot be run', async ({
+    page,
+  }, testInfo) => {
+    const brokenProgram = testInfo.outputPath('engine.exe')
+    fs.writeFileSync(brokenProgram, 'not a program')
+
+    for (const file of [engineScript('resignEngine.js'), brokenProgram]) {
+      const syncerId = await page.evaluate((enginePath) => {
+        const [syncer] = window.__sabaki.attachEngines([
+          {name: 'UnrunnableEngine', path: enginePath, args: ''},
+        ])
+        return syncer.id
+      }, file)
+
+      expect(await engineError(page, syncerId)).toBe(
+        'The engine executable cannot be run.',
+      )
+
+      await detachAndWait(page, [syncerId])
+    }
+  })
+
   test('reports an engine that exits immediately', async ({page}) => {
     const pageErrors = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
@@ -372,6 +397,8 @@ test.describe('GTP Engine Integration Tests', () => {
   })
 
   test('reports an engine killed by a signal', async ({page}) => {
+    test.skip(process.platform === 'win32', 'Windows has no such signals')
+
     const pageErrors = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
 
