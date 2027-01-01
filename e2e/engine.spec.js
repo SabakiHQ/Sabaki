@@ -1,4 +1,5 @@
 const {expect} = require('@playwright/test')
+const fs = require('fs')
 const path = require('path')
 const {test} = require('./fixtures/electron-app')
 const {
@@ -10,6 +11,21 @@ const {
   detachAndWait,
   enginePath,
 } = require('./helpers')
+
+const engineScript = (name) =>
+  path.resolve(__dirname, '..', 'test', 'engines', name)
+
+async function engineError(page, syncerId) {
+  const error = await page.waitForFunction(
+    (id) =>
+      window.__sabaki.state.attachedEngineSyncers.find((s) => s.id === id)
+        ?.error,
+    syncerId,
+    {timeout: 10000},
+  )
+
+  return error.jsonValue()
+}
 
 test.describe('GTP Engine Integration Tests', () => {
   test('attach and start engine', async ({page}) => {
@@ -287,45 +303,51 @@ test.describe('GTP Engine Integration Tests', () => {
     await detachAndWait(page, [syncerId])
   })
 
+  // Windows refuses a script and a broken program with different errors.
+  // Elsewhere, both lack the permission to run.
+  test('reports an engine file that cannot be run', async ({
+    page,
+  }, testInfo) => {
+    const brokenProgram = testInfo.outputPath('engine.exe')
+    fs.writeFileSync(brokenProgram, 'not a program')
+
+    for (const file of [engineScript('resignEngine.js'), brokenProgram]) {
+      const syncerId = await page.evaluate((enginePath) => {
+        const [syncer] = window.__sabaki.attachEngines([
+          {name: 'UnrunnableEngine', path: enginePath, args: ''},
+        ])
+        return syncer.id
+      }, file)
+
+      expect(await engineError(page, syncerId)).toBe(
+        'The engine executable cannot be run.',
+      )
+
+      await detachAndWait(page, [syncerId])
+    }
+  })
+
   test('reports an engine that exits immediately', async ({page}) => {
     const pageErrors = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
 
-    // Spawned directly rather than through process.execPath: that runs the
-    // Electron binary, whose sandbox startup races an immediate exit on Linux
-    // and kills the process by signal before it can return its own code.
-    const failingEnginePath = path.resolve(
-      __dirname,
-      '..',
-      'test',
-      'engines',
-      'failingEngine.sh',
-    )
-
-    const syncerId = await page.evaluate((enginePath) => {
-      const [syncer] = window.__sabaki.attachEngines([
-        {name: 'QuittingEngine', path: enginePath, args: ''},
-      ])
-      return syncer.id
-    }, failingEnginePath)
-
-    await page.waitForFunction(
-      (id) => {
-        const syncer = window.__sabaki.state.attachedEngineSyncers.find(
-          (s) => s.id === id,
-        )
-        return syncer != null && syncer.error != null
+    const syncerId = await page.evaluate(
+      (engine) => {
+        const [syncer] = window.__sabaki.attachEngines([engine])
+        window.__engineErrors = []
+        syncer.on('error-changed', () => {
+          if (syncer.error != null) window.__engineErrors.push(syncer.error)
+        })
+        return syncer.id
       },
-      syncerId,
-      {timeout: 10000},
+      {
+        name: 'QuittingEngine',
+        path: process.execPath,
+        args: engineScript('failingEngine.js'),
+      },
     )
 
-    const error = await page.evaluate(
-      (id) =>
-        window.__sabaki.state.attachedEngineSyncers.find((s) => s.id === id)
-          .error,
-      syncerId,
-    )
+    const error = await engineError(page, syncerId)
 
     expect(error).toContain('exit code 3')
 
@@ -344,47 +366,50 @@ test.describe('GTP Engine Integration Tests', () => {
       {timeout: 10000},
     )
 
+    // Each error also shows a dialog, so there has to be just the one.
+    expect(await page.evaluate(() => window.__engineErrors)).toHaveLength(1)
     expect(pageErrors).toEqual([])
 
     await detachAndWait(page, [syncerId])
   })
 
+  test('reports an engine that stops answering but keeps running', async ({
+    page,
+  }) => {
+    const syncerId = await page.evaluate(
+      (engine) => {
+        const [syncer] = window.__sabaki.attachEngines([engine])
+        syncer.controller.process.stdout.destroy()
+        return syncer.id
+      },
+      {
+        name: 'MuteEngine',
+        path: process.execPath,
+        args: '-e process.stdin.resume()',
+      },
+    )
+
+    expect(await engineError(page, syncerId)).toBe(
+      'The engine did not respond to the GTP handshake.',
+    )
+
+    await detachAndWait(page, [syncerId])
+  })
+
   test('reports an engine killed by a signal', async ({page}) => {
+    test.skip(process.platform === 'win32', 'Windows has no such signals')
+
     const pageErrors = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
-
-    const crashingEnginePath = path.resolve(
-      __dirname,
-      '..',
-      'test',
-      'engines',
-      'crashingEngine.sh',
-    )
 
     const syncerId = await page.evaluate((enginePath) => {
       const [syncer] = window.__sabaki.attachEngines([
         {name: 'CrashingEngine', path: enginePath, args: ''},
       ])
       return syncer.id
-    }, crashingEnginePath)
+    }, engineScript('crashingEngine.sh'))
 
-    await page.waitForFunction(
-      (id) => {
-        const syncer = window.__sabaki.state.attachedEngineSyncers.find(
-          (s) => s.id === id,
-        )
-        return syncer != null && syncer.error != null
-      },
-      syncerId,
-      {timeout: 10000},
-    )
-
-    const error = await page.evaluate(
-      (id) =>
-        window.__sabaki.state.attachedEngineSyncers.find((s) => s.id === id)
-          .error,
-      syncerId,
-    )
+    const error = await engineError(page, syncerId)
 
     // A crash has no exit code, so the signal is the only thing identifying it.
     expect(error).toContain('SIGSEGV')
