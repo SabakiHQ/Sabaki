@@ -83,7 +83,7 @@ e2e/
 ```
 $ npm run test:e2e              # Build webpack bundle + run all suites
 $ npm run test:e2e:smoke        # Build + run smoke suite only
-$ npm run test:e2e:headed       # Build + run with visible window (Linux only)
+$ npm run test:e2e:headed       # Build + run with visible windows
 $ npx playwright test --project=renderer   # Run one suite (skip rebuild)
 ```
 
@@ -92,9 +92,12 @@ $ npx playwright test --project=renderer   # Run one suite (skip rebuild)
 - **Linux:** Tests run in a virtual framebuffer (`xvfb-run`) by default. Use
   `npm run test:e2e:headed` to bypass xvfb and see the actual Electron window
   for debugging.
-- **macOS / Windows:** There is no virtual framebuffer — the Electron window
-  will briefly flash on screen during test runs. The `:headed` flag has no
-  effect on these platforms.
+- **macOS:** The Electron windows stay hidden, so a test run doesn't take the
+  focus from other apps. Use `npm run test:e2e:headed`, or pass `--headed` to
+  `npx playwright test`, to see them.
+- **Windows:** There is no virtual framebuffer — the Electron window will
+  briefly flash on screen during test runs. The `:headed` script has no effect
+  here.
 
 **Writing new tests:**
 

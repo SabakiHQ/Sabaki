@@ -185,6 +185,6 @@
     "gen:engine-transcripts": "node ./scripts/engine-transcripts/capture.mjs",
     "test:e2e": "webpack --mode development && (command -v xvfb-run >/dev/null 2>&1 && xvfb-run npx playwright test || npx playwright test)",
     "test:e2e:smoke": "webpack --mode development && (command -v xvfb-run >/dev/null 2>&1 && xvfb-run npx playwright test --project=smoke || npx playwright test --project=smoke)",
-    "test:e2e:headed": "webpack --mode development && npx playwright test"
+    "test:e2e:headed": "webpack --mode development && npx playwright test --headed"
   }
 }

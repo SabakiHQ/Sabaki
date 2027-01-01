@@ -4,7 +4,7 @@ const fs = require('fs')
 const os = require('os')
 
 const test = base.extend({
-  electronApp: async ({}, use) => {
+  electronApp: async ({headless}, use) => {
     // Create isolated temp directory for settings
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sabaki-e2e-'))
 
@@ -42,6 +42,11 @@ const test = base.extend({
     const args = [appPath, `--user-data-dir=${tmpDir}`]
     if (process.env.CI) {
       args.push('--no-sandbox')
+    }
+
+    // Keep the windows hidden unless Playwright runs with --headed.
+    if (process.platform === 'darwin' && headless) {
+      args.unshift('-r', path.join(__dirname, 'hide-windows.js'))
     }
 
     const app = await electron.launch({

@@ -14,6 +14,18 @@ test.describe('Smoke Tests', () => {
     expect(title).toContain('Sabaki')
   })
 
+  test('window stays hidden on macOS without --headed', async ({
+    electronApp,
+    page,
+    headless,
+  }) => {
+    test.skip(process.platform !== 'darwin' || !headless)
+
+    const browserWindow = await electronApp.browserWindow(page)
+    const visible = await browserWindow.evaluate((win) => win.isVisible())
+    expect(visible).toBe(false)
+  })
+
   test('no black screen — goban renders', async ({page}) => {
     const goban = page.locator('#goban')
     await expect(goban).toBeVisible()
