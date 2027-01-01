@@ -1579,15 +1579,6 @@ class Sabaki extends EventEmitter {
     let prevGameIndex = this.state.gameIndex
     let prevTreePosition = this.state.treePosition
 
-    let syncer = this.inferredState.analyzingEngineSyncer
-    let getAnalyzedPosition = () => [
-      this.inferredState.board.signMap,
-      gametree.getRootProperty(this.inferredState.gameTree, 'KM', 0),
-      this.inferredState.currentPlayer,
-    ]
-    let analyzedPosition =
-      syncer == null || navigated ? null : getAnalyzedPosition()
-
     this.setState({
       playVariation: null,
       blockedGuesses: navigated ? [] : blockedGuesses,
@@ -1602,10 +1593,18 @@ class Sabaki extends EventEmitter {
 
     // Continuous analysis
 
+    let syncer = this.inferredState.analyzingEngineSyncer
+    let prevEnginePosition = this.enginePosition
+
+    this.enginePosition = [
+      this.inferredState.board.signMap,
+      +gametree.getRootProperty(tree, 'KM', 0) || 0,
+      this.inferredState.currentPlayer,
+    ]
+
     // Editing the current node can change what has to be analyzed, too.
     let edited =
-      analyzedPosition != null &&
-      !helper.equals(analyzedPosition, getAnalyzedPosition())
+      !navigated && !helper.equals(prevEnginePosition, this.enginePosition)
 
     if (
       syncer != null &&

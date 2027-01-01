@@ -242,11 +242,18 @@ test.describe('Engine Analysis Integration', () => {
         expect(await page.evaluate(() => window.__sent)).toContain(command)
       }
 
-      // Nothing else restarts it.
+      // Nothing else restarts it, not even the same game at another index.
       await page.evaluate(() => {
         const s = window.__sabaki
+        const tree = s.inferredState.gameTree
         window.__sent = []
         s.setComment(s.state.treePosition, {comment: 'Hi'})
+        s.setGameInfo({blackName: 'Black'})
+        s.setState({
+          gameTrees: [s.getEmptyGameTree(), s.inferredState.gameTree],
+          gameCurrents: [{}, {}],
+        })
+        s.setCurrentTreePosition(s.state.gameTrees[1], tree.root.id)
       })
       await page.waitForTimeout(500)
       expect(await page.evaluate(() => window.__sent)).toEqual([])
