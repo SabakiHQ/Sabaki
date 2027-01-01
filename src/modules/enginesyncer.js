@@ -21,6 +21,7 @@ const setting = {
 const alpha = 'ABCDEFGHJKLMNOPQRSTUVWXYZ'
 const quitTimeout = setting.get('gtp.engine_quit_timeout')
 const stderrBufferSize = 10
+const handshakeFailureDelay = 1000
 
 export default class EngineSyncer extends EventEmitter {
   constructor(engine) {
@@ -79,6 +80,8 @@ export default class EngineSyncer extends EventEmitter {
     })
 
     this.controller.on('started', () => {
+      let engineProcess = this.controller.process
+
       this.treePosition = null
       this.analysis = null
       this.error = null
@@ -103,10 +106,16 @@ export default class EngineSyncer extends EventEmitter {
           : []),
       ]).catch(() => {
         // A dead process is reported by the 'stopped' handler below; a live one
-        // that fails the handshake isn't speaking GTP.
-        if (this.controller.process != null && !this._stopRequested) {
-          this.error = t('The engine did not respond to the GTP handshake.')
-        }
+        // that fails the handshake isn't speaking GTP. A dying one closes its
+        // output before it exits, hence the delay.
+        setTimeout(() => {
+          if (
+            this.controller.process === engineProcess &&
+            !this._stopRequested
+          ) {
+            this.error = t('The engine did not respond to the GTP handshake.')
+          }
+        }, handshakeFailureDelay)
       })
     })
 
