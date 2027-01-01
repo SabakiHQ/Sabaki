@@ -37,6 +37,11 @@ const REPLAY_ENGINE = path.resolve(
 // opening, whose ~50% eval varies by engine/net and would make the check vacuous.
 const SGF = path.join(RES, 'sgf', 'endgame-9.sgf')
 const TRANSCRIPT = path.join(RES, 'katago-1.16.4', 'endgame-9.kata-analyze.txt')
+const EMPTY_TRANSCRIPT = path.join(
+  RES,
+  'katago-1.16.4',
+  'empty-19.kata-analyze.txt',
+)
 const LZ_TRANSCRIPT = path.join(
   RES,
   'katago-1.16.4',
@@ -166,7 +171,7 @@ test.describe('Engine Analysis Integration', () => {
       {
         name: 'ResigningEngine',
         path: process.execPath,
-        args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --genmove-analyze-command kata-genmove_analyze --generated-move resign`,
+        args: `"${REPLAY_ENGINE}" --transcript "${EMPTY_TRANSCRIPT}" --genmove-analyze-command kata-genmove_analyze --generated-move resign`,
       },
     ])
 
@@ -207,7 +212,7 @@ test.describe('Engine Analysis Integration', () => {
         {
           name: 'SlowEngine',
           path: process.execPath,
-          args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --genmove-analyze-command kata-genmove_analyze --delay ${DELAY}`,
+          args: `"${REPLAY_ENGINE}" --transcript "${EMPTY_TRANSCRIPT}" --genmove-analyze-command kata-genmove_analyze --delay ${DELAY}`,
         },
       ])
 
