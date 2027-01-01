@@ -195,6 +195,9 @@ class App extends Component {
 
       setTimeout(async () => {
         if (await sabaki.askForSave()) {
+          // A reload also fires beforeunload; it must not close the window.
+          if (!(await window.sabaki.window.isCloseRequested())) return
+
           sabaki.detachEngines(
             this.state.attachedEngineSyncers.map((syncer) => syncer.id),
           )

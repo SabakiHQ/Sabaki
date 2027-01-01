@@ -81,3 +81,31 @@ test.describe('Reload prompt (#1096)', () => {
     expect(await prompts(electronApp)).toBe(0)
   })
 })
+
+// #952: reloading the page (Cmd+R / F5, or from the developer tools) closed the
+// window. The beforeunload handler asked whether to save, found nothing unsaved,
+// and closed the window even though the user only asked for a reload.
+
+test.describe('Reload keeps the window open (#952)', () => {
+  test('reloading the page with no unsaved changes does not close the window', async ({
+    page,
+    electronApp,
+  }) => {
+    // The fixture accepts every dialog; a reload's beforeunload dialog would
+    // race that handler, so leave this test's dialogs alone.
+    page.removeAllListeners('dialog')
+
+    await electronApp.evaluate(({BrowserWindow}) => {
+      BrowserWindow.getAllWindows()[0].webContents.reload()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    // Throws "Target page, context or browser has been closed" if the window
+    // was closed by the reload.
+    await page.evaluate(() => 1)
+
+    const windowCount = await electronApp.evaluate(
+      ({BrowserWindow}) => BrowserWindow.getAllWindows().length,
+    )
+    expect(windowCount).toBe(1)
+  })
+})
