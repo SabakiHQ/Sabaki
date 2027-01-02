@@ -17,6 +17,9 @@ const {getOpenFileFromArgv} = require('./argv')
 let windows = []
 let openfile = null
 let isQuitting = false
+// Windows whose 'close' event has fired. Unlike a reload, closing a window
+// always emits this event before the renderer's beforeunload handler runs.
+let closingWindows = new WeakSet()
 
 function newWindow(path) {
   let window = new BrowserWindow({
@@ -42,6 +45,8 @@ function newWindow(path) {
   windows.push(window)
   buildMenu()
   setupWindowEventForwarding(window)
+
+  window.on('close', () => closingWindows.add(window))
 
   let show = () => {
     if (window != null && !window.isVisible()) window.show()
@@ -204,8 +209,15 @@ function setupIpcHandlers() {
   // A renderer aborts an in-progress quit (e.g. the user cancelled the
   // unsaved-changes prompt) so a later ordinary window close doesn't quit the
   // app on macOS.
-  ipcMain.handle('app:cancelQuit', () => {
+  ipcMain.handle('app:cancelQuit', (e) => {
     isQuitting = false
+    closingWindows.delete(BrowserWindow.fromWebContents(e.sender))
+  })
+
+  // Lets the renderer tell a window close from a reload: both fire
+  // beforeunload, but only a close has emitted 'close' on the window.
+  ipcMain.handle('window:isCloseRequested', (e) => {
+    return closingWindows.has(BrowserWindow.fromWebContents(e.sender))
   })
 
   // Window operations

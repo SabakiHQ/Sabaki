@@ -69,6 +69,7 @@ window.sabaki = {
   window: {
     setFullScreen: (f) => ipcRenderer.invoke('window:setFullScreen', f),
     isFullScreen: () => ipcRenderer.invoke('window:isFullScreen'),
+    isCloseRequested: () => ipcRenderer.invoke('window:isCloseRequested'),
     isMaximized: () => ipcRenderer.invoke('window:isMaximized'),
     isMinimized: () => ipcRenderer.invoke('window:isMinimized'),
     setMenuBarVisibility: (v) =>

@@ -81,3 +81,38 @@ test.describe('Reload prompt (#1096)', () => {
     expect(await prompts(electronApp)).toBe(0)
   })
 })
+
+// #952: reloading the page (e.g. Cmd+R in the developer tools) closed the
+// window, because beforeunload fires for a reload as well as for a close.
+
+test.describe('Page reload (#952)', () => {
+  test('reloads the page and keeps the window open', async ({
+    page,
+    electronApp,
+  }) => {
+    // The fixture accepts every dialog; a reload's beforeunload dialog would
+    // race that handler, so leave this test's dialogs alone.
+    page.removeAllListeners('dialog')
+
+    // Chromium only lets beforeunload cancel a reload after a user gesture.
+    await page.mouse.click(5, 5)
+    await page.evaluate(() => {
+      window.__beforeReload = true
+    })
+
+    await electronApp.evaluate(({BrowserWindow}) => {
+      BrowserWindow.getAllWindows()[0].webContents.reload()
+    })
+
+    await page.waitForFunction(
+      () => !window.__beforeReload && document.querySelector('#goban') != null,
+      null,
+      {timeout: 10000},
+    )
+
+    let windowCount = await electronApp.evaluate(
+      ({BrowserWindow}) => BrowserWindow.getAllWindows().length,
+    )
+    expect(windowCount).toBe(1)
+  })
+})

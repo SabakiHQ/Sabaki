@@ -201,7 +201,13 @@ class App extends Component {
 
           gtplogger.close()
           this.closeWindow = true
-          sabaki.window.close()
+
+          // A reload fires beforeunload too, and was cancelled above.
+          if (await window.sabaki.window.isCloseRequested()) {
+            sabaki.window.close()
+          } else {
+            window.location.reload()
+          }
         } else {
           // User backed out of the close; clear any pending quit intent so a
           // later ordinary window close still leaves the app running (macOS).
