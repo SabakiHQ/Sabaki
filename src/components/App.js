@@ -195,16 +195,19 @@ class App extends Component {
 
       setTimeout(async () => {
         if (await sabaki.askForSave()) {
-          // A reload also fires beforeunload; it must not close the window.
-          if (!(await window.sabaki.window.isCloseRequested())) return
-
           sabaki.detachEngines(
             this.state.attachedEngineSyncers.map((syncer) => syncer.id),
           )
 
           gtplogger.close()
           this.closeWindow = true
-          sabaki.window.close()
+
+          // A reload fires beforeunload too, and was cancelled above.
+          if (await window.sabaki.window.isCloseRequested()) {
+            sabaki.window.close()
+          } else {
+            window.location.reload()
+          }
         } else {
           // User backed out of the close; clear any pending quit intent so a
           // later ordinary window close still leaves the app running (macOS).
