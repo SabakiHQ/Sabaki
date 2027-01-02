@@ -154,6 +154,7 @@ export default class MainView extends Component {
             : [],
 
           crosshair: gobanCrosshair,
+          hoverSign: ['play', 'autoplay'].includes(mode) ? currentPlayer : 0,
           showCoordinates,
           showMoveColorization,
           showMoveNumbers: mode !== 'edit' && showMoveNumbers,
