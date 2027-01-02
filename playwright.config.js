@@ -114,5 +114,10 @@ module.exports = defineConfig({
       testMatch: /label-tooltip\.spec\.js/,
       dependencies: ['smoke'],
     },
+    {
+      name: 'info-drawer-ruleset',
+      testMatch: /info-drawer-ruleset\.spec\.js/,
+      dependencies: ['smoke'],
+    },
   ],
 })
