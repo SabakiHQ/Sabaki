@@ -132,7 +132,10 @@ export default class WinrateGraph extends Component {
       analysisType === 'winrate'
         ? blunderThresholdWinrate
         : blunderThresholdScoreLead
-    let metricString = analysisType === 'winrate' ? 'Winrate' : 'Score Lead'
+    let tooltipLabels =
+      analysisType === 'winrate'
+        ? [t('Black Winrate:'), t('White Winrate:')]
+        : [t('Black Score Lead:'), t('White Score Lead:')]
 
     let dataMax = Math.max(...data.map((x) => (isFinite(x) ? Math.abs(x) : 0)))
     let dataDiff = data.map((x, i) =>
@@ -170,11 +173,10 @@ export default class WinrateGraph extends Component {
           ]
             .map(
               ([winrate, diff], i) =>
-                `${
-                  i === 0
-                    ? t(`Black ${metricString}:`)
-                    : t(`White ${metricString}:`)
-                } ${formatAnalysisValue(winrate, analysisType)}${
+                `${tooltipLabels[i]} ${formatAnalysisValue(
+                  winrate,
+                  analysisType,
+                )}${
                   diff == null
                     ? ''
                     : ` (${diff >= 0 ? '+' : '-'}${i18n.formatNumber(
