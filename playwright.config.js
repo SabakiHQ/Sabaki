@@ -114,5 +114,10 @@ module.exports = defineConfig({
       testMatch: /label-tooltip\.spec\.js/,
       dependencies: ['smoke'],
     },
+    {
+      name: 'hover-intersection',
+      testMatch: /hover-intersection\.spec\.js/,
+      dependencies: ['smoke'],
+    },
   ],
 })

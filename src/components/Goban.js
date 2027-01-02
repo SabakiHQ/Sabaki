@@ -228,6 +228,7 @@ export default class Goban extends Component {
       dimmedStones = [],
 
       crosshair = false,
+      hoverSign = 0,
       showCoordinates = false,
       showMoveColorization = true,
       showMoveNumbers = false,
@@ -466,7 +467,11 @@ export default class Goban extends Component {
 
     return h(BoundedGoban, {
       id: 'goban',
-      class: classNames({crosshair}),
+      class: classNames({
+        crosshair,
+        // Not while a variation is replayed: its stones are not on the board.
+        [`hover-sign_${hoverSign}`]: hoverSign !== 0 && variationMoves == null,
+      }),
       style: {top: `${top}px`, left: `${left}px`},
       innerProps: {ref: (el) => (this.element = el)},
 

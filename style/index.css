@@ -26,6 +26,25 @@
   }
   #goban.crosshair {
     cursor: crosshair;
+  }
+  /* A faint stone of the player to move on the empty intersection under the mouse */
+  #goban.hover-sign_1 .shudan-vertex.shudan-sign_0:hover .shudan-stone::before,
+  #goban.hover-sign_-1 .shudan-vertex.shudan-sign_0:hover .shudan-stone::before {
+    content: '';
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 50%;
+    opacity: .4;
+  }
+  #goban.hover-sign_1 .shudan-vertex.shudan-sign_0:hover .shudan-stone::before {
+    background: var(--shudan-black-background-color);
+  }
+  #goban.hover-sign_-1 .shudan-vertex.shudan-sign_0:hover .shudan-stone::before {
+    background: var(--shudan-white-background-color);
 }
 
 header, #bar .bar {
