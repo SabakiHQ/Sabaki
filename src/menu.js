@@ -629,7 +629,7 @@ exports.get = function (props = {}) {
               label: i18n.t('menu.view', '&Score Lead'),
               type: 'checkbox',
               checked: analysisType === 'scoreLead',
-              accelerator: 'CmdOrCtrl+Shift+H',
+              accelerator: 'CmdOrCtrl+Shift+L',
               click: () => {
                 setting.set(
                   'board.analysis_type',
