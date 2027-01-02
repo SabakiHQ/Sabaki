@@ -46,6 +46,7 @@ export default class InfoDrawer extends Component {
       gameComment: null,
       date: null,
       result: null,
+      ruleset: null,
       komi: null,
       handicap: 0,
       size: [null, null],
@@ -65,6 +66,7 @@ export default class InfoDrawer extends Component {
         'gameComment',
         'date',
         'result',
+        'ruleset',
         'komi',
       ]
 
@@ -174,6 +176,7 @@ export default class InfoDrawer extends Component {
       'gameComment',
       'komi',
       'result',
+      'ruleset',
       'handicap',
     ].reduce((acc, key) => {
       acc[key] = ({currentTarget}) => {
@@ -421,6 +424,7 @@ export default class InfoDrawer extends Component {
       gameComment,
       date,
       result,
+      ruleset,
       komi,
       handicap,
       size,
@@ -577,6 +581,17 @@ export default class InfoDrawer extends Component {
                   },
                   t('Show'),
                 ),
+          ),
+          h(
+            InfoDrawerItem,
+            {title: t('Rules')},
+            h('input', {
+              type: 'text',
+              name: 'ruleset',
+              placeholder: t('None'),
+              value: ruleset,
+              onInput: this.handleInputChange.ruleset,
+            }),
           ),
           h(
             InfoDrawerItem,

@@ -57,6 +57,46 @@ describe('gametree', () => {
     })
   })
 
+  describe('getGameInfo', () => {
+    it('reads the ruleset from RU', () => {
+      let tree = gametree.new().mutate((draft) => {
+        draft.updateProperty(draft.root.id, 'RU', ['Japanese'])
+      })
+
+      assert.strictEqual(gametree.getGameInfo(tree).ruleset, 'Japanese')
+    })
+
+    it('has no ruleset when there is no RU', () => {
+      assert.strictEqual(gametree.getGameInfo(gametree.new()).ruleset, null)
+    })
+  })
+
+  describe('setGameInfo', () => {
+    it('writes the ruleset to RU', () => {
+      let tree = gametree.setGameInfo(gametree.new(), {ruleset: 'Chinese'})
+
+      assert.deepEqual(tree.root.data.RU, ['Chinese'])
+      assert.strictEqual(gametree.getGameInfo(tree).ruleset, 'Chinese')
+    })
+
+    it('removes RU when the ruleset is cleared', () => {
+      let tree = gametree.setGameInfo(gametree.new(), {ruleset: 'AGA'})
+
+      for (let empty of [null, '']) {
+        let cleared = gametree.setGameInfo(tree, {ruleset: empty})
+
+        assert.ok(!('RU' in cleared.root.data))
+      }
+    })
+
+    it('leaves RU alone when the ruleset is not given', () => {
+      let tree = gametree.setGameInfo(gametree.new(), {ruleset: 'AGA'})
+      let renamed = gametree.setGameInfo(tree, {gameName: 'Game'})
+
+      assert.deepEqual(renamed.root.data.RU, ['AGA'])
+    })
+  })
+
   describe('getMoveNumber', () => {
     it('counts the moves up to a node, starting over at MN', () => {
       let ids = []
